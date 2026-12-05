@@ -1,5 +1,5 @@
 -- >>>>>>>>>> 第 1 段开始 <<<<<<<<<<
--- 【S O N I C】UI 框架 卡片网格版
+-- 【S O N I C】UI 框架 血腥龙启动版
 -- Author: 李佳 (yuh5710t)
 -- 纯原生 Instance.new 手搓，无任何第三方 UI 库
 -- 功能名严格沿用原脚本，不改名
@@ -57,6 +57,7 @@ local Theme = {
     TextMain = Color3.fromRGB(20, 30, 50),
     PanelBg = Color3.fromRGB(18, 24, 38),
     Card = Color3.fromRGB(255, 255, 255),
+    Blood = Color3.fromRGB(200, 30, 45),
 }
 
 local Themes = {
@@ -65,6 +66,7 @@ local Themes = {
     { Name = "薄荷", C1 = Color3.fromRGB(80, 230, 170), C2 = Color3.fromRGB(150, 240, 210) },
     { Name = "樱花", C1 = Color3.fromRGB(255, 120, 175), C2 = Color3.fromRGB(255, 190, 215) },
     { Name = "赛博", C1 = Color3.fromRGB(255, 60, 60), C2 = Color3.fromRGB(60, 120, 255) },
+    { Name = "血腥龙", C1 = Color3.fromRGB(200, 30, 45), C2 = Color3.fromRGB(255, 120, 60) },
 }
 local CurTheme = 1
 
@@ -85,7 +87,7 @@ local Flags = setmetatable({}, {
 })
 -- >>>>>>>>>> 第 1 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 2 段开始 <<<<<<<<<<
--- 启动动画：结构
+-- 启动动画：血腥龙（一字形排开，逐节亮起）
 local BootGui = Instance.new("ScreenGui")
 BootGui.Name = "SonicBoot"
 BootGui.IgnoreGuiInset = true
@@ -94,138 +96,183 @@ BootGui.Parent = CoreGui
 
 local BootBg = Instance.new("Frame")
 BootBg.Size = UDim2.fromScale(1, 1)
-BootBg.BackgroundColor3 = Color3.fromRGB(250, 252, 255)
+BootBg.BackgroundColor3 = Color3.fromRGB(8, 4, 6)
 BootBg.BorderSizePixel = 0
 BootBg.Parent = BootGui
 
-local BootGlow = Instance.new("Frame")
-BootGlow.AnchorPoint = Vector2.new(0.5, 0.5)
-BootGlow.Size = UDim2.fromOffset(0, 0)
-BootGlow.Position = UDim2.fromScale(0.5, 0.5)
-BootGlow.BackgroundColor3 = Theme.Accent
-BootGlow.BackgroundTransparency = 1
-BootGlow.BorderSizePixel = 0
-BootGlow.Parent = BootBg
-local BGC = Instance.new("UICorner")
-BGC.CornerRadius = UDim.new(1, 0)
-BGC.Parent = BootGlow
+-- 血月：背后一圈暗红光晕
+local BloodMoon = Instance.new("Frame")
+BloodMoon.AnchorPoint = Vector2.new(0.5, 0.5)
+BloodMoon.Size = UDim2.fromOffset(0, 0)
+BloodMoon.Position = UDim2.fromScale(0.5, 0.45)
+BloodMoon.BackgroundColor3 = Theme.Blood
+BloodMoon.BackgroundTransparency = 1
+BloodMoon.BorderSizePixel = 0
+BloodMoon.Parent = BootBg
+local BMC = Instance.new("UICorner")
+BMC.CornerRadius = UDim.new(1, 0)
+BMC.Parent = BloodMoon
 
-local Letters = { "S", "O", "N", "I", "C" }
-local LetterObjs = {}
-for i, char in ipairs(Letters) do
-    local lbl = Instance.new("TextLabel")
-    lbl.AnchorPoint = Vector2.new(0.5, 0.5)
-    lbl.Size = UDim2.fromOffset(72, 72)
-    lbl.Position = UDim2.new(0.3 + (i - 1) * 0.08 + 0.04, 0, 0.5, 0)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = char
-    lbl.TextColor3 = Color3.fromRGB(20, 30, 50)
-    lbl.TextSize = 54
-    lbl.Font = Enum.Font.GothamBlack
-    lbl.TextTransparency = 1
-    lbl.ZIndex = 10
-    lbl.Parent = BootBg
-    table.insert(LetterObjs, lbl)
+-- 龙名：BLOODY DRAGON 一字排开
+local NameText = Instance.new("TextLabel")
+NameText.AnchorPoint = Vector2.new(0.5, 0.5)
+NameText.Size = UDim2.fromOffset(420, 30)
+NameText.Position = UDim2.fromScale(0.5, 0.30)
+NameText.BackgroundTransparency = 1
+NameText.Text = "B L O O D Y   D R A G O N"
+NameText.TextColor3 = Theme.Blood
+NameText.Font = Enum.Font.GothamBlack
+NameText.TextSize = 20
+NameText.TextTransparency = 1
+NameText.ZIndex = 10
+NameText.Parent = BootBg
+
+-- 龙身：五节骨鳞，逐节亮起后连成一道
+local SpineObjs = {}
+for i = 1, 5 do
+    local seg = Instance.new("Frame")
+    seg.AnchorPoint = Vector2.new(0.5, 0.5)
+    seg.Size = UDim2.fromOffset(0, 3)
+    seg.Position = UDim2.new(0.18 + (i - 1) * 0.16, 0, 0.48, 0)
+    seg.BackgroundColor3 = Theme.Blood
+    seg.BackgroundTransparency = 1
+    seg.BorderSizePixel = 0
+    seg.ZIndex = 8
+    seg.Parent = BootBg
+    table.insert(SpineObjs, seg)
 end
+
+-- 龙爪：三道斜向爪痕
+local ClawObjs = {}
+for i = 1, 3 do
+    local claw = Instance.new("Frame")
+    claw.AnchorPoint = Vector2.new(0.5, 0.5)
+    claw.Size = UDim2.fromOffset(2, 0)
+    claw.Position = UDim2.new(0.32 + (i - 1) * 0.18, 0, 0.60, 0)
+    claw.BackgroundColor3 = Color3.fromRGB(255, 120, 60)
+    claw.BackgroundTransparency = 1
+    claw.BorderSizePixel = 0
+    claw.Rotation = 24
+    claw.ZIndex = 8
+    claw.Parent = BootBg
+    table.insert(ClawObjs, claw)
+end
+
+local SubText = Instance.new("TextLabel")
+SubText.AnchorPoint = Vector2.new(0.5, 0.5)
+SubText.Size = UDim2.fromOffset(320, 18)
+SubText.Position = UDim2.fromScale(0.5, 0.70)
+SubText.BackgroundTransparency = 1
+SubText.Text = "AWAKENING..."
+SubText.TextColor3 = Theme.Blood
+SubText.Font = Enum.Font.Code
+SubText.TextSize = 12
+SubText.TextTransparency = 1
+SubText.Parent = BootBg
 
 local AuthorLbl = Instance.new("TextLabel")
 AuthorLbl.AnchorPoint = Vector2.new(0.5, 0.5)
-AuthorLbl.Size = UDim2.fromOffset(320, 18)
-AuthorLbl.Position = UDim2.fromScale(0.5, 0.54)
+AuthorLbl.Size = UDim2.fromOffset(320, 16)
+AuthorLbl.Position = UDim2.fromScale(0.5, 0.75)
 AuthorLbl.BackgroundTransparency = 1
 AuthorLbl.Text = "Author: 李佳 (yuh5710t)"
-AuthorLbl.TextColor3 = Theme.Accent2
+AuthorLbl.TextColor3 = Color3.fromRGB(150, 90, 100)
 AuthorLbl.Font = Enum.Font.Code
-AuthorLbl.TextSize = 12
+AuthorLbl.TextSize = 10
 AuthorLbl.TextTransparency = 1
 AuthorLbl.ZIndex = 10
 AuthorLbl.Parent = BootBg
 
-local SubText = Instance.new("TextLabel")
-SubText.AnchorPoint = Vector2.new(0.5, 0.5)
-SubText.Size = UDim2.fromOffset(300, 20)
-SubText.Position = UDim2.fromScale(0.5, 0.6)
-SubText.BackgroundTransparency = 1
-SubText.Text = "INITIALIZING CORE..."
-SubText.TextColor3 = Theme.Accent
-SubText.Font = Enum.Font.Code
-SubText.TextSize = 14
-SubText.TextTransparency = 1
-SubText.Parent = BootBg
-
 local BarBg = Instance.new("Frame")
 BarBg.AnchorPoint = Vector2.new(0.5, 0.5)
-BarBg.Size = UDim2.fromOffset(200, 2)
-BarBg.Position = UDim2.fromScale(0.5, 0.67)
-BarBg.BackgroundColor3 = Color3.fromRGB(220, 230, 240)
+BarBg.Size = UDim2.fromOffset(220, 2)
+BarBg.Position = UDim2.fromScale(0.5, 0.82)
+BarBg.BackgroundColor3 = Color3.fromRGB(60, 30, 36)
 BarBg.BackgroundTransparency = 1
 BarBg.BorderSizePixel = 0
 BarBg.Parent = BootBg
 
 local BarFill = Instance.new("Frame")
 BarFill.Size = UDim2.fromScale(0, 1)
-BarFill.BackgroundColor3 = Theme.Accent
+BarFill.BackgroundColor3 = Theme.Blood
 BarFill.BorderSizePixel = 0
 BarFill.Parent = BarBg
 -- >>>>>>>>>> 第 2 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 3 段开始 <<<<<<<<<<
--- 启动动画：时序
+-- 启动动画时序：血月升起 -> 龙名显形 -> 骨鳞逐节 -> 爪痕落下 -> 收尾
 task.spawn(function()
-    task.wait(0.2)
-    TweenService:Create(BootGlow, TweenInfo.new(0.8, Enum.EasingStyle.Exponential), {
-        Size = UDim2.fromOffset(380, 380),
-        BackgroundTransparency = 0.85,
+    task.wait(0.15)
+    TweenService:Create(BloodMoon, TweenInfo.new(0.9, Enum.EasingStyle.Exponential), {
+        Size = UDim2.fromOffset(420, 420),
+        BackgroundTransparency = 0.88,
     }):Play()
 
-    task.wait(0.6)
-    for _, lbl in ipairs(LetterObjs) do
-        local targetPos = lbl.Position
-        lbl.Position = UDim2.new(targetPos.X.Scale, 0, targetPos.Y.Scale - 0.1, 0)
-        lbl.Rotation = 90
-        TweenService:Create(lbl, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            TextTransparency = 0,
-            Position = targetPos,
-            Rotation = 0,
+    task.wait(0.35)
+    TweenService:Create(NameText, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {
+        TextTransparency = 0,
+    }):Play()
+
+    task.wait(0.25)
+    for i, seg in ipairs(SpineObjs) do
+        TweenService:Create(seg, TweenInfo.new(0.18, Enum.EasingStyle.Linear), {
+            Size = UDim2.fromOffset(120, 3),
+            BackgroundTransparency = 0.1,
         }):Play()
-        task.wait(0.1)
+        task.wait(0.07)
     end
 
-    task.wait(0.4)
-    TweenService:Create(AuthorLbl, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
-    TweenService:Create(BarBg, TweenInfo.new(0.4), { BackgroundTransparency = 0 }):Play()
-    TweenService:Create(SubText, TweenInfo.new(0.4), { TextTransparency = 0.3 }):Play()
+    task.wait(0.15)
+    for i, claw in ipairs(ClawObjs) do
+        TweenService:Create(claw, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Size = UDim2.fromOffset(2, 46 + i * 6),
+            BackgroundTransparency = 0.15,
+        }):Play()
+        task.wait(0.06)
+    end
+
+    task.wait(0.2)
+    TweenService:Create(SubText, TweenInfo.new(0.35), { TextTransparency = 0.2 }):Play()
+    TweenService:Create(AuthorLbl, TweenInfo.new(0.35), { TextTransparency = 0.3 }):Play()
+    TweenService:Create(BarBg, TweenInfo.new(0.35), { BackgroundTransparency = 0 }):Play()
 
     local t0 = tick()
-    while tick() - t0 < 2.5 do
-        local p = (tick() - t0) / 2.5
+    while tick() - t0 < 2.2 do
+        local p = (tick() - t0) / 2.2
         BarFill.Size = UDim2.fromScale(p, 1)
-        SubText.Text = "LOADING ASSETS ... " .. math.floor(p * 100) .. "%"
+        SubText.Text = "AWAKENING... " .. math.floor(p * 100) .. "%"
         task.wait(0.02)
     end
     BarFill.Size = UDim2.fromScale(1, 1)
 
-    task.wait(0.5)
+    task.wait(0.45)
     local MainGui = _G.SonicMainGui
     if MainGui then
         MainGui.Enabled = true
     end
 
-    TweenService:Create(BootBg, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
-    for _, lbl in ipairs(LetterObjs) do
-        TweenService:Create(lbl, TweenInfo.new(0.5), { TextTransparency = 1, Rotation = -45 }):Play()
+    -- 整屏血闪一下后收掉
+    TweenService:Create(BootBg, TweenInfo.new(0.1), { BackgroundColor3 = Color3.fromRGB(120, 20, 30) }):Play()
+    task.wait(0.1)
+    TweenService:Create(BootBg, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+    for _, o in ipairs(SpineObjs) do
+        TweenService:Create(o, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
     end
-    TweenService:Create(AuthorLbl, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
-    TweenService:Create(SubText, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
-    TweenService:Create(BarBg, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
-    TweenService:Create(BarFill, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
-    TweenService:Create(BootGlow, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+    for _, o in ipairs(ClawObjs) do
+        TweenService:Create(o, TweenInfo.new(0.4), { BackgroundTransparency = 1, Size = UDim2.fromOffset(2, 0) }):Play()
+    end
+    TweenService:Create(NameText, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+    TweenService:Create(SubText, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+    TweenService:Create(AuthorLbl, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+    TweenService:Create(BarBg, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+    TweenService:Create(BarFill, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+    TweenService:Create(BloodMoon, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
 
-    task.wait(0.6)
+    task.wait(0.55)
     BootGui:Destroy()
 end)
 -- >>>>>>>>>> 第 3 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 4 段开始 <<<<<<<<<<
--- 主窗口骨架（收小一丢丢）
+-- 主窗口骨架
 local MainGui = Instance.new("ScreenGui")
 MainGui.Name = "SonicGlassUI"
 MainGui.IgnoreGuiInset = true
@@ -245,6 +292,7 @@ local NAV_Y = 46
 local GAP = 7
 local CONTENT_X = NAV_X + NAV_W + GAP
 local FLOAT_SIZE = 42
+local CARD_W, CARD_H = 148, 30
 
 local MainFrame = Instance.new("Frame")
 MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -331,6 +379,7 @@ AuthorTag.Text = "by 李佳 (yuh5710t)"
 AuthorTag.TextColor3 = Theme.Accent
 AuthorTag.Font = Enum.Font.Code
 AuthorTag.TextSize = 8
+AuthorTag.TextScaled = false
 AuthorTag.TextXAlignment = Enum.TextXAlignment.Left
 AuthorTag.ZIndex = 11
 AuthorTag.Parent = TopBar
@@ -353,6 +402,7 @@ LockBtn.Text = "="
 LockBtn.TextColor3 = Color3.fromRGB(90, 100, 120)
 LockBtn.Font = Enum.Font.GothamBold
 LockBtn.TextSize = 11
+LockBtn.TextScaled = false
 LockBtn.AutoButtonColor = false
 LockBtn.ZIndex = 11
 LockBtn.Parent = TopBar
@@ -369,6 +419,7 @@ MinBtn.Text = "-"
 MinBtn.TextColor3 = Color3.fromRGB(50, 50, 50)
 MinBtn.Font = Enum.Font.GothamBold
 MinBtn.TextSize = 13
+MinBtn.TextScaled = false
 MinBtn.AutoButtonColor = false
 MinBtn.ZIndex = 11
 MinBtn.Parent = TopBar
@@ -377,7 +428,7 @@ MBC.CornerRadius = UDim.new(1, 0)
 MBC.Parent = MinBtn
 
 local CloseBtn = Instance.new("TextButton")
-CloseBtn.Size = UDim2.fromOffset(22, 22)
+CloseBtn.Size = UDim2.new(22, 22)
 CloseBtn.Position = UDim2.new(1, -30, 0, 9)
 CloseBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 CloseBtn.BackgroundTransparency = 0.8
@@ -385,6 +436,7 @@ CloseBtn.Text = "X"
 CloseBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
 CloseBtn.Font = Enum.Font.GothamBold
 CloseBtn.TextSize = 10
+CloseBtn.TextScaled = false
 CloseBtn.AutoButtonColor = false
 CloseBtn.ZIndex = 11
 CloseBtn.Parent = TopBar
@@ -393,9 +445,9 @@ CBC.CornerRadius = UDim.new(0, 6)
 CBC.Parent = CloseBtn
 -- >>>>>>>>>> 第 5 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 6 段开始 <<<<<<<<<<
--- 左侧标签栏（Tab 名沿用原脚本）
+-- 左侧标签栏（TextScaled 关闭，字一定显示）
 local Nav = Instance.new("Frame")
-Nav.Size = UDim2.new(NAV_W, 232)
+Nav.Size = UDim2.new(NAV_W, 208)
 Nav.Position = UDim2.fromOffset(NAV_X, NAV_Y)
 Nav.BackgroundTransparency = 1
 Nav.ZIndex = 5
@@ -418,8 +470,8 @@ NavBgS.Transparency = 0.78
 NavBgS.Parent = NavBg
 
 local NavBar = Instance.new("Frame")
-NavBar.Size = UDim2.fromOffset(3, 26)
-NavBar.Position = UDim2.fromOffset(0, 9)
+NavBar.Size = UDim2.fromOffset(3, 24)
+NavBar.Position = UDim2.fromOffset(0, 8)
 NavBar.BackgroundColor3 = Theme.Accent
 NavBar.BorderSizePixel = 0
 NavBar.ZIndex = 7
@@ -447,26 +499,26 @@ local function SelectTab(idx)
             b.TextColor3 = Color3.fromRGB(120, 200, 255)
             b.BackgroundTransparency = 0.82
         else
-            b.TextColor3 = Color3.fromRGB(210, 216, 226)
+            b.TextColor3 = Color3.fromRGB(215, 221, 231)
             b.BackgroundTransparency = 1
         end
     end
     TweenService:Create(NavBar, TweenInfo.new(0.22, Enum.EasingStyle.Quad), {
-        Position = UDim2.fromOffset(0, (idx - 1) * 29 + 9),
+        Position = UDim2.fromOffset(0, (idx - 1) * 31 + 8),
     }):Play()
 end
 
 local function MakeTab(name, idx)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, -10, 0, 26)
-    btn.Position = UDim2.fromOffset(5, (idx - 1) * 29 + 9)
+    btn.Size = UDim2.new(1, -10, 0, 28)
+    btn.Position = UDim2.fromOffset(5, (idx - 1) * 31 + 8)
     btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     btn.BackgroundTransparency = 1
     btn.Text = name
-    btn.TextColor3 = Color3.fromRGB(210, 216, 226)
+    btn.TextColor3 = Color3.fromRGB(215, 221, 231)
     btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 10
-    btn.TextScaled = true
+    btn.TextSize = 11
+    btn.TextScaled = false
     btn.TextTruncate = Enum.TextTruncate.AtEnd
     btn.AutoButtonColor = false
     btn.ZIndex = 6
@@ -504,7 +556,7 @@ for i, name in ipairs(Tabs) do
 end
 -- >>>>>>>>>> 第 6 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 7 段开始 <<<<<<<<<<
--- 滚动容器：卡片网格的滚动外壳
+-- 滚动容器：两列卡片网格
 local function MakeScroll(parent)
     local wrap = Instance.new("Frame")
     wrap.Size = UDim2.fromScale(1, 1)
@@ -528,16 +580,10 @@ local function MakeScroll(parent)
     scroll.ZIndex = 6
     scroll.Parent = wrap
 
-    local grid = Instance.new("UIGridLayout")
-    grid.CellSize = UDim2.new(0, 148, 0, 34)
-    grid.CellPadding = UDim2.new(0, 6, 0, 6)
-    grid.SortOrder = Enum.SortOrder.LayoutOrder
-    grid.FillDirection = Enum.FillDirection.Horizontal
-    grid.HorizontalAlignment = Enum.HorizontalAlignment.Left
-    grid.VerticalAlignment = Enum.VerticalAlignment.Top
-    grid.StartCorner = Enum.StartCorner.TopLeft
-    grid.FillDirectionMaxCells = 2
-    grid.Parent = scroll
+    local list = Instance.new("UIListLayout")
+    list.Padding = UDim.new(0, 6)
+    list.SortOrder = Enum.SortOrder.LayoutOrder
+    list.Parent = scroll
 
     local pad = Instance.new("UIPadding")
     pad.PaddingTop = UDim.new(0, 4)
@@ -546,17 +592,17 @@ local function MakeScroll(parent)
     pad.PaddingBottom = UDim.new(0, 4)
     pad.Parent = scroll
 
-    grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        scroll.CanvasSize = UDim2.new(0, 0, 0, grid.AbsoluteContentSize.Y + 8)
+    list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        scroll.CanvasSize = UDim2.new(0, 0, 0, list.AbsoluteContentSize.Y + 8)
     end)
 
-    return scroll, grid
+    return scroll, list
 end
 
 local Scrollers = {}
-local Grids = {}
+local Lists = {}
 for i, page in ipairs(Pages) do
-    Scrollers[i], Grids[i] = MakeScroll(page)
+    Scrollers[i], Lists[i] = MakeScroll(page)
 end
 
 for _, sc in ipairs(Scrollers) do
@@ -592,6 +638,7 @@ TimeLbl.Text = "--:--:-- | FPS --"
 TimeLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 TimeLbl.Font = Enum.Font.Code
 TimeLbl.TextSize = 9
+TimeLbl.TextScaled = false
 TimeLbl.TextXAlignment = Enum.TextXAlignment.Left
 TimeLbl.ZIndex = 11
 TimeLbl.Parent = StatusBar
@@ -605,6 +652,7 @@ CreditLbl.Text = "SONIC by 李佳"
 CreditLbl.TextColor3 = Theme.Accent
 CreditLbl.Font = Enum.Font.Code
 CreditLbl.TextSize = 8
+CreditLbl.TextScaled = false
 CreditLbl.TextXAlignment = Enum.TextXAlignment.Right
 CreditLbl.ZIndex = 11
 CreditLbl.Parent = StatusBar
@@ -629,6 +677,7 @@ ResizeGrip.Text = "//"
 ResizeGrip.TextColor3 = Color3.fromRGB(255, 255, 255)
 ResizeGrip.Font = Enum.Font.GothamBold
 ResizeGrip.TextSize = 7
+ResizeGrip.TextScaled = false
 ResizeGrip.AutoButtonColor = false
 ResizeGrip.ZIndex = 12
 ResizeGrip.Parent = MainFrame
@@ -654,7 +703,7 @@ RunService.RenderStepped:Connect(function()
     local w = math.clamp(sizeStart.X + (cur.X - resizeStart.X), 440, 860)
     local h = math.clamp(sizeStart.Y + (cur.Y - resizeStart.Y), 300, 640)
     MainFrame.Size = UDim2.fromOffset(w, h)
-    Nav.Size = UDim2.fromOffset(NAV_W, h - NAV_Y - STATUS_H - 12)
+    Nav.Size = UDim2.new(NAV_W, h - NAV_Y - STATUS_H - 12)
 end)
 
 UserInputService.InputEnded:Connect(function(input)
@@ -668,9 +717,18 @@ end)
 -- 组件工厂：卡片化按钮 / 开关
 local UI = {}
 
+local function styleHover(btn)
+    btn.MouseEnter:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.12), { BackgroundTransparency = 0.32 }):Play()
+    end)
+    btn.MouseLeave:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.12), { BackgroundTransparency = 0.6 }):Play()
+    end)
+end
+
 local function cardBase(parent, layoutOrder)
     local c = Instance.new("Frame")
-    c.Size = UDim2.fromOffset(148, 30)   -- 交给 UIGridLayout 接管
+    c.Size = UDim2.new(0, CARD_W, 0, CARD_H)
     c.BackgroundColor3 = Theme.Card
     c.BackgroundTransparency = 0.42
     c.BorderSizePixel = 0
@@ -690,6 +748,7 @@ local function cardBase(parent, layoutOrder)
 end
 
 function UI.Button(parent, text, layoutOrder, callback)
+    local holder = cardBase(parent, layoutOrder)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.fromScale(1, 1)
     btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -701,14 +760,13 @@ function UI.Button(parent, text, layoutOrder, callback)
     btn.TextScaled = true
     btn.TextTruncate = Enum.TextTruncate.AtEnd
     btn.AutoButtonColor = false
-    btn.LayoutOrder = layoutOrder
     btn.ZIndex = 3
-    btn.Parent = parent
+    btn.Parent = holder
     styleHover(btn)
     btn.MouseButton1Up:Connect(function()
         pcall(callback)
     end)
-    return btn
+    return holder
 end
 
 function UI.Label(parent, text, layoutOrder)
@@ -808,22 +866,13 @@ function UI.Toggle(parent, text, layoutOrder, default, onChange)
 end
 -- >>>>>>>>>> 第 9 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 10 段开始 <<<<<<<<<<
--- 悬停效果 + 滑块卡片 + 折叠组（自动撑高，不裁内容）
-function styleHover(btn)
-    btn.MouseEnter:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.12), { BackgroundTransparency = 0.32 }):Play()
-    end)
-    btn.MouseLeave:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.12), { BackgroundTransparency = 0.6 }):Play()
-    end)
-end
-
+-- 滑块卡片 + 折叠组（标题条只占顶部，body 用 row 包两卡）
 function UI.Slider(parent, text, layoutOrder, minV, maxV, default, onChange)
     local value = default or minV
     Flags[text] = value
 
     local holder = Instance.new("Frame")
-    holder.Size = UDim2.fromOffset(148, 34)
+    holder.Size = UDim2.new(0, CARD_W, 0, 34)
     holder.BackgroundColor3 = Theme.Card
     holder.BackgroundTransparency = 0.42
     holder.BorderSizePixel = 0
@@ -855,13 +904,14 @@ function UI.Slider(parent, text, layoutOrder, minV, maxV, default, onChange)
 
     local valLbl = Instance.new("TextLabel")
     valLbl.AnchorPoint = Vector2.new(1, 0)
-    valLbl.Size = UDim2.fromOffset(38, 13)
+    valLbl.Size = UDim2.new(0, 38, 0, 13)
     valLbl.Position = UDim2.new(1, -6, 0, 3)
     valLbl.BackgroundTransparency = 1
     valLbl.Text = tostring(math.floor(value))
     valLbl.TextColor3 = Theme.Accent
     valLbl.Font = Enum.Font.Code
     valLbl.TextSize = 8
+    valLbl.TextScaled = false
     valLbl.TextXAlignment = Enum.TextXAlignment.Right
     valLbl.ZIndex = 3
     valLbl.Parent = holder
@@ -889,7 +939,6 @@ function UI.Slider(parent, text, layoutOrder, minV, maxV, default, onChange)
     fc.Parent = fill
 
     local dragging = false
-
     local function apply(x)
         local w = trackBg.AbsoluteSize.X
         local ratio = 0
@@ -910,26 +959,21 @@ function UI.Slider(parent, text, layoutOrder, minV, maxV, default, onChange)
             apply(input.Position.X)
         end
     end)
-
     trackBg.InputChanged:Connect(function(input)
         if dragging then
             apply(input.Position.X)
         end
     end)
-
     UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
             or input.UserInputType == Enum.UserInputType.Touch then
             dragging = false
         end
     end)
-
     task.delay(0.05, function()
         pcall(function()
             local span = maxV - minV
-            if span <= 0 then
-                span = 1
-            end
+            if span <= 0 then span = 1 end
             apply(trackBg.AbsolutePosition.X + (value - minV) / span * trackBg.AbsoluteSize.X)
         end)
     end)
@@ -941,12 +985,11 @@ function UI.Collapse(parent, title, layoutOrder)
     local open = false
 
     local holder = Instance.new("Frame")
-    holder.Size = UDim2.new(1, -6, 0, 22)
+    holder.Size = UDim2.new(1, 0, 0, 22)
     holder.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    holder.BackgroundTransparency = 0.5
+    holder.BackgroundTransparency = 0.55
     holder.BorderSizePixel = 0
     holder.LayoutOrder = layoutOrder
-    holder.AutomaticSize = Enum.AutomaticSize.Y
     holder.ClipsDescendants = false
     holder.ZIndex = 2
     holder.Parent = parent
@@ -954,6 +997,7 @@ function UI.Collapse(parent, title, layoutOrder)
     hc.CornerRadius = UDim.new(0, 7)
     hc.Parent = holder
 
+    -- 标题条固定高度，不压住下方卡片（这是"点卡片切标签"的根因）
     local head = Instance.new("TextButton")
     head.Size = UDim2.new(1, 0, 0, 22)
     head.BackgroundTransparency = 1
@@ -961,6 +1005,7 @@ function UI.Collapse(parent, title, layoutOrder)
     head.TextColor3 = Theme.TextMain
     head.Font = Enum.Font.GothamBold
     head.TextSize = 9
+    head.TextScaled = false
     head.TextXAlignment = Enum.TextXAlignment.Left
     head.AutoButtonColor = false
     head.ZIndex = 3
@@ -969,31 +1014,62 @@ function UI.Collapse(parent, title, layoutOrder)
     local body = Instance.new("Frame")
     body.Size = UDim2.new(1, -8, 0, 0)
     body.Position = UDim2.fromOffset(4, 24)
-    body.AutomaticSize = Enum.AutomaticSize.Y
     body.BackgroundTransparency = 1
     body.Visible = false
-    body.ClipsDescendants = false
-    body.ZIndex = 3
+    body.ZIndex = 2
     body.Parent = holder
 
-    local grid = Instance.new("UIGridLayout")
-    grid.CellSize = UDim2.new(0, 148, 0, 30)
-    grid.CellPadding = UDim2.new(0, 6, 0, 6)
-    grid.SortOrder = Enum.SortOrder.LayoutOrder
-    grid.FillDirection = Enum.FillDirection.Horizontal
-    grid.FillDirectionMaxCells = 2
-    grid.StartCorner = Enum.StartCorner.TopLeft
-    grid.HorizontalAlignment = Enum.HorizontalAlignment.Left
-    grid.VerticalAlignment = Enum.VerticalAlignment.Top
-    grid.Parent = body
+    local list = Instance.new("UIListLayout")
+    list.Padding = UDim.new(0, 6)
+    list.SortOrder = Enum.SortOrder.LayoutOrder
+    list.Parent = body
+
+    list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        if open then
+            body.Size = UDim2.new(1, -8, 0, list.AbsoluteContentSize.Y)
+            holder.Size = UDim2.new(1, 0, 0, 24 + list.AbsoluteContentSize.Y)
+        end
+    end)
+
+    -- 每行一个 row，row 内用 Grid 排两张卡（避开 AutomaticSize+Grid 高度算 0 的坑）
+    local function Row(lo)
+        local r = Instance.new("Frame")
+        r.Size = UDim2.new(1, 0, 0, CARD_H)
+        r.BackgroundTransparency = 1
+        r.BorderSizePixel = 0
+        r.LayoutOrder = lo
+        r.ZIndex = 2
+        r.Parent = body
+        local g = Instance.new("UIGridLayout")
+        g.CellSize = UDim2.new(0, CARD_W, 0, CARD_H)
+        g.CellPadding = UDim2.new(0, 6, 0, 0)
+        g.SortOrder = Enum.SortOrder.LayoutOrder
+        g.FillDirection = Enum.FillDirection.Horizontal
+        g.FillDirectionMaxCells = 2
+        g.StartCorner = Enum.StartCorner.TopLeft
+        g.HorizontalAlignment = Enum.HorizontalAlignment.Left
+        g.VerticalAlignment = Enum.VerticalAlignment.Top
+        g.Parent = r
+        g:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+            r.Size = UDim2.new(1, 0, 0, g.AbsoluteContentSize.Y)
+        end)
+        return r
+    end
 
     head.MouseButton1Up:Connect(function()
         open = not open
         head.Text = (open and " - " or " + ") .. title
         body.Visible = open
+        if open then
+            task.wait()
+            body.Size = UDim2.new(1, -8, 0, list.AbsoluteContentSize.Y)
+            holder.Size = UDim2.new(1, 0, 0, 24 + list.AbsoluteContentSize.Y)
+        else
+            holder.Size = UDim2.new(1, 0, 0, 22)
+        end
     end)
 
-    return body
+    return Row
 end
 -- >>>>>>>>>> 第 10 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 11 段开始 <<<<<<<<<<
@@ -1108,7 +1184,7 @@ CloseBtn.MouseButton1Up:Connect(function()
 end)
 -- >>>>>>>>>> 第 12 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 13 段开始 <<<<<<<<<<
--- 主面板拖拽 + 悬浮球拖拽（RenderStepped 直驱，不跳不卡）
+-- 主面板拖拽 + 悬浮球拖拽（点击不误触）
 local dragging = false
 local dragStartVec = nil
 local startPosVec = nil
@@ -1150,7 +1226,6 @@ RunService.RenderStepped:Connect(function()
     MainFrame.Position = UDim2.new(0, startPosVec.X + dx, 0, startPosVec.Y + dy)
 end)
 
--- 悬浮球：单击还原 / 拖动跟手 / 限制在屏幕内
 local fDownVec = nil
 local fStartB, fStartD = 0, 0
 local fPending = nil
@@ -1184,7 +1259,10 @@ RunService.RenderStepped:Connect(function()
     if not fActive or not fDownVec then
         return
     end
-    local cur = fPending or UserInputService:GetMouseLocation()
+    local cur = fPending or UserInputService:GetLocation()
+    if not cur then
+        cur = UserInputService:GetMouseLocation()
+    end
     local dx = cur.X - fDownVec.X
     local dy = cur.Y - fDownVec.Y
     if not fMoved then
@@ -1262,6 +1340,7 @@ local function Toast(text, dur)
     lbl.TextColor3 = Color3.fromRGB(235, 242, 255)
     lbl.Font = Enum.Font.GothamBold
     lbl.TextSize = 9
+    lbl.TextScaled = false
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.Parent = t
 
@@ -1321,6 +1400,7 @@ DYes.Text = "确认"
 DYes.TextColor3 = Theme.TextMain
 DYes.Font = Enum.Font.GothamBold
 DYes.TextSize = 9
+DYes.TextScaled = false
 DYes.AutoButtonColor = false
 DYes.Parent = Dialog
 local DYC = Instance.new("UICorner")
@@ -1336,6 +1416,7 @@ DNo.Text = "取消"
 DNo.TextColor3 = Theme.TextMain
 DNo.Font = Enum.Font.GothamBold
 DNo.TextSize = 9
+DNo.TextScaled = false
 DNo.AutoButtonColor = false
 DNo.Parent = Dialog
 local DNC = Instance.new("UICorner")
@@ -1398,7 +1479,6 @@ local function IsTeammate(plr)
     return false
 end
 
--- ESP：Drawing 手绘（原 ESP_Box / ESP_Skeleton / ESP_Health / ESP_Distance）
 local ESPDrawings = {}
 local NPCDrawings = {}
 
@@ -1560,7 +1640,7 @@ RunService.RenderStepped:Connect(function()
 end)
 -- >>>>>>>>>> 第 16 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 17 段开始 <<<<<<<<<<
--- AutoAttack / WeaponHit / Anti-AFK / FPS
+-- AutoAttack / WeaponHit / AntiAfk / setfpscap
 local attackConn = nil
 local chestConn = nil
 local afkConn = nil
@@ -1629,7 +1709,7 @@ Funcs.Attack = function(enabled)
                                     d = 1,
                                     maxDist = math.huge,
                                     h = hum,
-                                    m = Enum.Material.Snow,
+                                m = Enum.Material.Snow,
                                     n = Vector3.new(1, 0, 0),
                                     t = tick() % 1,
                                     sid = math.random(1, 10),
@@ -1759,7 +1839,7 @@ local hookOk, hookErr = pcall(function()
                     return {
                         Instance = targetHead,
                         Position = targetHead.Position,
-                        Normal = (origin - targetHead.Position).Unit,
+                    Normal = (origin - targetHead.Position).Unit,
                         Material = Enum.Material.Plastic,
                         Distance = (targetHead.Position - origin).Magnitude,
                     }
@@ -1774,10 +1854,11 @@ if not hookOk then
 end
 -- >>>>>>>>>> 第 18 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 19 段开始 <<<<<<<<<<
--- 填充「主功能」：反击功能 / WeaponHit
+-- 填充「主功能」
 local P1 = Scrollers[1]
-
 local g1 = UI.Collapse(P1, "反击功能", 1)
+local g2 = UI.Collapse(P1, "WeaponHit", 2)
+
 UI.Toggle(g1, "AutoAttack", 1, false, function(v)
     Flags.AutoAttack = v
     Funcs.Attack(v)
@@ -1788,23 +1869,22 @@ end)
 UI.Toggle(g1, "enablenpc", 3, false, function(v)
     BulletHook.enablenpc = v
 end)
-UI.Toggle(g1, "teamcheck", 4, false, function(v)
+UI.Toggle(g1("teamcheck", 4), "teamcheck", 1, false, function(v)
     BulletHook.teamcheck = v
     Flags.ESPTeamCheck = v
 end)
-UI.Toggle(g1, "friendcheck", 5, false, function(v)
+UI.Toggle(g1("friendcheck", 5), "friendcheck", 1, false, function(v)
     BulletHook.friendcheck = v
 end)
 
-local g2 = UI.Collapse(P1, "WeaponHit", 2)
 UI.Toggle(g2, "WeaponHit", 1, false, function(v)
     Flags.WeaponHit = v
     Funcs.Chest(v)
 end)
 UI.Label(g2, "无限金币/自动添加宝箱", 2)
 UI.Label(g2, "金币显示0但可一直花", 3)
-UI.Label(g2, "仅狙击/喷子宝箱, 退出消失", 4)
-UI.Button(g2, "PurchaseChestKey", 5, function()
+UI.Label(g2("OpenChest", 4), "仅狙击/喷子宝箱", 1)
+UI.Button(g2("OpenChest", 4), "PurchaseChestKey", 1, function()
     local fn = Remote({ "Remotes" }, "PurchaseChestKeyFunction")
     if fn then
         pcall(function() fn:InvokeServer(1, 25000) end)
@@ -1813,7 +1893,7 @@ UI.Button(g2, "PurchaseChestKey", 5, function()
         Toast("未找到 PurchaseChestKeyFunction")
     end
 end)
-UI.Button(g2, "OpenChest", 6, function()
+UI.Button(g2("OpenChest", 4), "OpenChest", 2, function()
     local fn = Remote({ "Remotes" }, "OpenChestFunction")
     if fn then
         pcall(function() fn:InvokeServer(1, false) end)
@@ -1826,22 +1906,22 @@ end)
 -- >>>>>>>>>> 第 20 段开始 <<<<<<<<<<
 -- 填充「更新日志/使用前提」
 local P2 = Scrollers[2]
-
 local c1 = UI.Collapse(P2, "使用说明", 1)
+local c2 = UI.Collapse(P2, "1.0", 2)
+local c3 = UI.Collapse(P2, "Server", 3)
+
 UI.Label(c1, "AutoAttack只能攻击视野内部分人", 1)
 UI.Label(c1, "宝箱退出后消失", 2)
-UI.Label(c1, "无限金币=显示0但可一直花", 3)
-UI.Label(c1, "仅狙击/喷子宝箱, 喷子需自购", 4)
+UI.Label(c1("行2", 2), "无限金币=显示0但可一直花", 1)
+UI.Label(c1("行2", 2), "仅狙击/喷子宝箱, 喷子需自购", 2)
 
-local c2 = UI.Collapse(P2, "1.0", 2)
 UI.Label(c2, "新增加无限手雷(并入WeaponHit)", 1)
 UI.Label(c2, "S O N I C: NFXa + RCC Hub-反击", 2)
 UI.Label(c2, "Author: 李佳 (yuh5710t)", 3)
 
-local c3 = UI.Collapse(P2, "Server", 3)
 UI.Label(c3, "PlaceId: " .. tostring(game.PlaceId), 1)
 UI.Label(c3, "JobId: " .. tostring(game.JobId), 2)
-UI.Button(c3, "Copy JobId", 3, function()
+UI.Button(c3("行2", 2), "Copy JobId", 1, function()
     if setclipboard then
         pcall(function() setclipboard(game.JobId) end)
         Toast("已复制")
@@ -1849,25 +1929,28 @@ UI.Button(c3, "Copy JobId", 3, function()
         Toast("不支持剪贴板")
     end
 end)
-UI.Button(c3, "Copy PlaceId", 4, function()
+UI.Button(c3("行2", 2), "Copy PlaceId", 2, function()
     if setclipboard then
         pcall(function() setclipboard(tostring(game.PlaceId)) end)
         Toast("已复制")
     end
 end)
-UI.Button(c3, "Rejoin", 5, function()
+UI.Button(c3, "Rejoin", 3, function()
     Confirm("S O N I C", "重新加入服务器？", function()
         pcall(function()
             TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
         end)
     end)
 end)
--- >>>>>>>>>> 第 20 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 22 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 21 段开始 <<<<<<<<<<
 -- 填充「通用/杂顶」：ESP 全套
 local P3 = Scrollers[3]
-
 local e1 = UI.Collapse(P3, "ESP", 1)
+local e2 = UI.Collapse(P3, "NPC", 2)
+local e3 = UI.Collapse(P3, "Highlight", 3)
+local e4 = UI.Collapse(P3, "Misc", 4)
+
 UI.Toggle(e1, "ESP_Enabled", 1, false, function(v)
     Flags.ESP = v
     if not v then
@@ -1875,19 +1958,17 @@ UI.Toggle(e1, "ESP_Enabled", 1, false, function(v)
     end
 end)
 UI.Toggle(e1, "ESP_Box", 2, false, function(v) Flags.ESPBox = v end)
-UI.Toggle(e1, "ESP_Skeleton", 3, false, function(v) Flags.ESPSkeleton = v end)
-UI.Toggle(e1, "ESP_Health", 4, false, function(v) Flags.ESPHealth = v end)
-UI.Toggle(e1, "ESP_Distance", 5, false, function(v) Flags.ESPDistance = v end)
-UI.Toggle(e1, "ESP_TeamCheck", 6, false, function(v) Flags.ESPTeamCheck = v end)
-UI.Slider(e1, "ESP_MaxDistance", 7, 100, 3000, 1000, function(v)
+UI.Toggle(e1("行2", 2), "ESP_Skeleton", 1, false, function(v) Flags.ESPSkeleton = v end)
+UI.Toggle(e1("行2", 2), "ESP_Health", 2, false, function(v) Flags.ESPHealth = v end)
+UI.Toggle(e1("行3", 3), "ESP_Distance", 1, false, function(v) Flags.ESPDistance = v end)
+UI.Toggle(e1("行3", 3), "ESP_TeamCheck", 2, false, function(v) Flags.ESPTeamCheck = v end)
+UI.Slider(e1("行4", 4), "ESP_MaxDistance", 1, 100, 3000, 1000, function(v)
     Flags.ESPMaxDistance = v
 end)
 
-local e2 = UI.Collapse(P3, "NPC", 2)
 UI.Toggle(e2, "ESP_NPC", 1, false, function(v) Flags.ESPNPC = v end)
 UI.Label(e2, "扫描 workspace 内 Humanoid 模型", 2)
 
-local e3 = UI.Collapse(P3, "Highlight", 3)
 UI.Toggle(e3, "Add/Remove", 1, false, function(v)
     Flags.Highlight = v
     if not v then
@@ -1900,7 +1981,6 @@ UI.Toggle(e3, "Add/Remove", 1, false, function(v)
 end)
 UI.Label(e3, "ESPLibrary: Add / Clear / Remove", 2)
 
-local e4 = UI.Collapse(P3, "Misc", 4)
 UI.Toggle(e4, "AntiAfk", 1, false, function(v) Funcs.AntiAfk(v) end)
 UI.Button(e4, "Reset", 2, function()
     local c = LocalPlayer.Character
@@ -1908,15 +1988,15 @@ UI.Button(e4, "Reset", 2, function()
         pcall(function() c:BreakJoints() end)
     end
 end)
-UI.Button(e4, "setfpscap", 3, function() Funcs.UnlockFps() end)
-UI.Slider(e4, "WalkSpeed", 4, 16, 200, 16, function(v)
+UI.Button(e4("行2", 2), "setfpscap", 1, function() Funcs.UnlockFps() end)
+UI.Slider(e4("行2", 2), "WalkSpeed", 2, 16, 200, 16, function(v)
     local hum = LocalPlayer.Character
         and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
     if hum then
         pcall(function() hum.WalkSpeed = v end)
     end
 end)
-UI.Slider(e4, "JumpPower", 5, 50, 200, 50, function(v)
+UI.Slider(e4("行3", 3), "JumpPower", 1, 50, 200, 50, function(v)
     local hum = LocalPlayer.Character
         and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
     if hum then
@@ -1924,11 +2004,13 @@ UI.Slider(e4, "JumpPower", 5, 50, 200, 50, function(v)
     end
 end)
 -- >>>>>>>>>> 第 21 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 22 段开始 <<<<<<<<<<
--- 填充「设置」+ 收尾
+-- >>>>>>>>>> 第 22 段结束（收尾）
 local P4 = Scrollers[4]
-
 local s1 = UI.Collapse(P4, "菜单", 1)
+local s2 = UI.Collapse(P4, "环境", 2)
+local s3 = UI.Collapse(P4, "ThemeManager", 3)
+local s4 = UI.Collapse(P4, "About", 4)
+
 UI.Button(s1, "Unload", 1, function()
     Funcs.ClearESP()
     if attackConn then attackConn:Disconnect() end
@@ -1940,13 +2022,12 @@ UI.Button(s1, "Unload", 1, function()
     ModalGui:Destroy()
 end)
 UI.Label(s1, "MenuKeybind: RightShift", 2)
-UI.Toggle(s1, "界面动画", 3, true, function() end)
-UI.Toggle(s1, "显示署名", 4, true, function(v)
+UI.Toggle(s1("行2", 2), "界面动画", 1, true, function() end)
+UI.Toggle(s1("行2", 2), "显示署名", 2, true, function(v)
     AuthorTag.Visible = v
     CreditLbl.Visible = v
 end)
 
-local s2 = UI.Collapse(P4, "环境", 2)
 UI.Toggle(s2, "FullBright", 1, false, function(v)
     pcall(function()
         Lighting.Brightness = v and 2 or 1
@@ -1958,18 +2039,17 @@ end)
 UI.Slider(s2, "BgTransparency", 2, 10, 95, 45, function(v)
     BgOverlay.BackgroundTransparency = v / 100
 end)
-UI.Button(s2, "ResetPos", 3, function()
+UI.Button(s2("行2", 2), "ResetPos", 1, function()
     MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
     WinScale.Scale = 1
     Toast("已复位")
 end)
-UI.Button(s2, "ResetSize", 4, function()
+UI.Button(s2("行2", 2), "ResetSize", 2, function()
     MainFrame.Size = UDim2.fromOffset(WIN_W, WIN_H)
-    Nav.Size = UDim2.fromOffset(NAV_W, 232)
+    Nav.Size = UDim2.new(NAV_W, 208)
     Toast("已复位")
 end)
 
-local s3 = UI.Collapse(P4, "ThemeManager", 3)
 for i, t in ipairs(Themes) do
     UI.Button(s3, t.Name, i, function()
         CurTheme = i
@@ -1982,7 +2062,6 @@ for i, t in ipairs(Themes) do
     end)
 end
 
-local s4 = UI.Collapse(P4, "About", 4)
 UI.Label(s4, "S O N I C | 纯原生手搓 UI", 1)
 UI.Label(s4, "Author: 李佳 (yuh5710t)", 2)
 UI.Label(s4, "NFXa + RCC Hub-反击", 3)
