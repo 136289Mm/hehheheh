@@ -1,1487 +1,1628 @@
--- >>>>>>>>>> 第 1 段开始 <<<<<<<<<<
--- 【S O N I C】UI 框架 血腥龙启动版
--- Author: 李佳 (yuh5710t)
--- 纯原生 Instance.new 手搓，无任何第三方 UI 库
--- 功能名严格沿用原脚本，不改名
+-- ==================== DB UI 纸白版 | 点一下就启动 ====================
+if not game:IsLoaded() then game.Loaded:Wait() end
 
 local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 local CoreGui = game:GetService("CoreGui")
 local Lighting = game:GetService("Lighting")
-local StarterGui = game:GetService("StarterGui")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
 local TeleportService = game:GetService("TeleportService")
-local VirtualUser = cloneref and cloneref(game:GetService("VirtualUser"))
-    or game:GetService("VirtualUser")
-local Camera = workspace.CurrentCamera
 
-for _, v in ipairs(CoreGui:GetChildren()) do
-    if v.Name == "SonicBoot"
-        or v.Name == "SonicGlassUI"
-        or v.Name == "SonicFloat"
-        or v.Name == "SonicToast"
-        or v.Name == "SonicModal" then
-        v:Destroy()
+local LP = Players.LocalPlayer
+
+local connections = {}
+local function connect(sig, fn)
+    local c = sig:Connect(fn)
+    table.insert(connections, c)
+    return c
+end
+
+local function addCorner(obj, px)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, px or 16)
+    c.Parent = obj
+    return c
+end
+
+-- ==================== 颜色表（纸白） ====================
+local C = {
+    panel  = Color3.fromRGB(249, 249, 249),  -- 纸白 #F9F9F9
+    card   = Color3.fromRGB(255, 255, 255),  -- 卡片纯白
+    btn    = Color3.fromRGB(255, 255, 255),
+    text   = Color3.fromRGB(15, 15, 18),
+    dim    = Color3.fromRGB(120, 120, 130),
+    dim2   = Color3.fromRGB(80, 80, 90),
+    divider= Color3.fromRGB(205, 205, 212),
+}
+
+local THEME_BLUE = Color3.fromRGB(0, 140, 255)
+local THEME_MID  = Color3.fromRGB(90, 200, 255)
+local THEME_PINK = Color3.fromRGB(255, 90, 200)
+
+local function resolveNotifyFont()
+    local ok, f = pcall(function() return Enum.Font.SourceHanSans end)
+    if ok and f then return f end
+    return Enum.Font.Garamond
+end
+local NOTIFY_FONT = resolveNotifyFont()
+local UI_FONT = NOTIFY_FONT
+
+local function themeSeq(t)
+    t = (t or 0) % 3
+    local seg = math.floor(t)
+    local k = t - seg
+    k = k * k * (3 - 2 * k)
+    local a, b, c
+    if seg == 0 then
+        a = THEME_BLUE:Lerp(THEME_MID, k)
+        b = THEME_MID:Lerp(THEME_PINK, k)
+        c = THEME_PINK:Lerp(THEME_BLUE, k)
+    elseif seg == 1 then
+        a = THEME_MID:Lerp(THEME_PINK, k)
+        b = THEME_PINK:Lerp(THEME_BLUE, k)
+        c = THEME_BLUE:Lerp(THEME_MID, k)
+    else
+        a = THEME_PINK:Lerp(THEME_BLUE, k)
+        b = THEME_BLUE:Lerp(THEME_MID, k)
+        c = THEME_MID:Lerp(THEME_PINK, k)
+    end
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0, a),
+        ColorSequenceKeypoint.new(0.5, b),
+        ColorSequenceKeypoint.new(1, c),
+    })
+end
+
+local activeGradients = {}
+local labelGradients = {}
+local themeClock = 0
+
+local function makeAnimatedStroke(parent, thickness)
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = thickness or 2
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Color = Color3.new(1, 1, 1)
+    stroke.Parent = parent
+    local grad = Instance.new("UIGradient")
+    grad.Color = themeSeq(themeClock * 0.8)
+    grad.Rotation = 0
+    grad.Parent = stroke
+    table.insert(activeGradients, grad)
+    return stroke, grad
+end
+
+local huiParent = nil
+if LP then
+    huiParent = LP:FindFirstChildOfClass("PlayerGui")
+end
+if not huiParent then
+    if type(gethui) == "function" then
+        pcall(function() huiParent = gethui() end)
     end
 end
-_G.SonicMainGui = nil
+if not huiParent then
+    huiParent = CoreGui
+end
 
-local function L(lbl, url, name)
-    task.spawn(function()
-        pcall(function()
-            local file = name .. ".png"
-            if isfile and isfile(file) and getcustomasset then
-                lbl.Image = getcustomasset(file)
-            else
-                local data = game:HttpGet(url)
-                if writefile and getcustomasset then
-                    writefile(file, data)
-                    lbl.Image = getcustomasset(file)
-                else
-                    lbl.Image = url
+local Screen = Instance.new("ScreenGui")
+Screen.Name = "DB_Ninja_Liquid_Skin"
+Screen.ResetOnSpawn = false
+Screen.IgnoreGuiInset = true
+Screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Screen.DisplayOrder = 100
+Screen.Parent = huiParent
+
+local function fixText(obj)
+    if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+        obj.TextScaled = false
+        if not obj:GetAttribute("BaseTextSize") then
+            obj:SetAttribute("BaseTextSize", obj.TextSize)
+            obj:GetPropertyChangedSignal("TextSize"):Connect(function()
+                local base = obj:GetAttribute("BaseTextSize")
+                if base and obj.TextSize ~= base then
+                    obj.TextSize = base
                 end
-            end
+            end)
+        end
+    end
+end
+for _, d in ipairs(Screen:GetDescendants()) do
+    fixText(d)
+end
+Screen.DescendantAdded:Connect(fixText)
+
+local Root = Instance.new("Frame")
+Root.Name = "Root"
+Root.Size = UDim2.fromScale(1, 1)
+Root.BackgroundTransparency = 1
+Root.BorderSizePixel = 0
+Root.Active = false
+Root.Parent = Screen
+
+local BlurFX = Instance.new("BlurEffect")
+BlurFX.Name = "DB_NinjaBlurFX"
+BlurFX.Size = 0
+BlurFX.Enabled = false
+BlurFX.Parent = Lighting
+-- >>>>>>>>>> 第 1 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 2 段开始 <<<<<<<<<<
+-- ==================== 音效 ====================
+local MASTER_VOLUME = 1.0
+local SOUND_CLICK = { id = 876939830, pitch = 0.80, volume = 0.60 }
+local SOUND_ON    = { id = 5852470908, pitch = 1.10, volume = 0.55 }
+local SOUND_OFF   = { id = 876939830, pitch = 1.60, volume = 0.45 }
+local SOUND_TOAST = { id = 9114302479, pitch = 1.05, volume = 0.50 }
+
+local function playSound(def)
+    local s = Instance.new("Sound")
+    s.SoundId = "rbxassetid://" .. tostring(def.id)
+    s.Volume = (def.volume or 0.6) * MASTER_VOLUME
+    s.PlaybackSpeed = def.pitch or 1
+    s.Parent = SoundService
+    s:Play()
+    task.delay(4, function()
+        if s then s:Destroy() end
+    end)
+end
+
+local function playClickSound() playSound(SOUND_CLICK) end
+local function playToggleSound(on) playSound(on and SOUND_ON or SOUND_OFF) end
+local function playToastSound() playSound(SOUND_TOAST) end
+
+local function hookButton(btn)
+    if btn:IsA("TextButton") or btn:IsA("ImageButton") then
+        btn.Activated:Connect(playClickSound)
+    end
+end
+for _, v in ipairs(Screen:GetDescendants()) do
+    hookButton(v)
+end
+Screen.DescendantAdded:Connect(function(v) hookButton(v) end)
+
+-- ==================== 右下角提示 ====================
+local activeToast = nil
+local function showToast(text)
+    playToastSound()
+    if activeToast then
+        activeToast:Destroy()
+        activeToast = nil
+    end
+    local toast = Instance.new("Frame")
+    toast.AnchorPoint = Vector2.new(1, 1)
+    toast.Position = UDim2.new(1, 260, 1, -16)
+    toast.Size = UDim2.fromOffset(220, 44)
+    toast.BackgroundColor3 = C.panel
+    toast.BackgroundTransparency = 0.1
+    toast.BorderSizePixel = 0
+    toast.Active = false
+    toast.ZIndex = 400
+    toast.Parent = Root
+    addCorner(toast, 12)
+    makeAnimatedStroke(toast, 1.5)
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -20, 1, 0)
+    label.Position = UDim2.fromOffset(10, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = C.text
+    label.TextSize = 12
+    label.Font = NOTIFY_FONT
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.TextYAlignment = Enum.TextYAlignment.Center
+    label.Active = false
+    label.ZIndex = 401
+    label.Parent = toast
+
+    activeToast = toast
+    TweenService:Create(toast,
+        TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        { Position = UDim2.new(1, -16, 1, -16) }):Play()
+
+    task.delay(2.5, function()
+        if not toast or not toast.Parent then return end
+        TweenService:Create(toast,
+            TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+            { Position = UDim2.new(1, 260, 1, -16), BackgroundTransparency = 1 }):Play()
+        task.delay(0.3, function()
+            if toast then toast:Destroy() end
+            if activeToast == toast then activeToast = nil end
         end)
     end)
 end
 
-local IMG_BG = "https://i.ibb.co/0jvDX1pH/Image-1796451963318-725.jpg"
-local IMG_FLOAT = "https://i.ibb.co/W40XmMgR/Image-1796452018363-745.jpg"
-
-local Theme = {
-    Accent = Color3.fromRGB(100, 160, 255),
-    Accent2 = Color3.fromRGB(180, 110, 255),
-    TextMain = Color3.fromRGB(20, 30, 50),
-    PanelBg = Color3.fromRGB(18, 24, 38),
-    Card = Color3.fromRGB(255, 255, 255),
-    Blood = Color3.fromRGB(200, 30, 45),
-}
-
-local Themes = {
-    { Name = "极光", C1 = Color3.fromRGB(100, 160, 255), C2 = Color3.fromRGB(180, 110, 255) },
-    { Name = "烈火", C1 = Color3.fromRGB(255, 90, 80), C2 = Color3.fromRGB(255, 160, 80) },
-    { Name = "薄荷", C1 = Color3.fromRGB(80, 230, 170), C2 = Color3.fromRGB(150, 240, 210) },
-    { Name = "樱花", C1 = Color3.fromRGB(255, 120, 175), C2 = Color3.fromRGB(255, 190, 215) },
-    { Name = "赛博", C1 = Color3.fromRGB(255, 60, 60), C2 = Color3.fromRGB(60, 120, 255) },
-    { Name = "血腥龙", C1 = Color3.fromRGB(200, 30, 45), C2 = Color3.fromRGB(255, 120, 60) },
-}
-local CurTheme = 1
-
-local Flags = setmetatable({}, {
-    __index = function(_, k)
-        local low = string.lower(tostring(k))
-        if low:find("distance") or low:find("range") or low:find("radius")
-            or low:find("height") or low:find("speed") or low:find("strength")
-            or low:find("max") or low:find("torque") or low:find("ping")
-            or low:find("delay") then
-            return 0
+-- ==================== 全局渐变刷新 ====================
+local gradientRotation = 0
+connect(RunService.RenderStepped, function(dt)
+    themeClock += dt
+    gradientRotation = (gradientRotation + 150 * dt) % 360
+    local seq = themeSeq(themeClock * 0.8)
+    local off = math.sin(themeClock * 1.1) * 0.10
+    local drift = math.cos(themeClock * 0.9) * 0.04
+    for i = #activeGradients, 1, -1 do
+        local g = activeGradients[i]
+        if g and g.Parent then
+            g.Color = seq
+            g.Rotation = gradientRotation
+            g.Offset = Vector2.new(off, drift)
+        else
+            table.remove(activeGradients, i)
         end
-        if low:find("name") then
-            return "用户名(UserName)"
+    end
+    for i = #labelGradients, 1, -1 do
+        local g = labelGradients[i]
+        if g and g.Parent then
+            g.Color = seq
+        else
+            table.remove(labelGradients, i)
         end
-        return false
-    end,
-})
--- >>>>>>>>>> 第 1 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 2 段开始 <<<<<<<<<<
--- 启动动画：血腥龙（一字形排开，逐节亮起）
-local BootGui = Instance.new("ScreenGui")
-BootGui.Name = "SonicBoot"
-BootGui.IgnoreGuiInset = true
-BootGui.DisplayOrder = 9999
-BootGui.Parent = CoreGui
-
-local BootBg = Instance.new("Frame")
-BootBg.Size = UDim2.fromScale(1, 1)
-BootBg.BackgroundColor3 = Color3.fromRGB(8, 4, 6)
-BootBg.BorderSizePixel = 0
-BootBg.Parent = BootGui
-
--- 血月：背后一圈暗红光晕
-local BloodMoon = Instance.new("Frame")
-BloodMoon.AnchorPoint = Vector2.new(0.5, 0.5)
-BloodMoon.Size = UDim2.fromOffset(0, 0)
-BloodMoon.Position = UDim2.fromScale(0.5, 0.45)
-BloodMoon.BackgroundColor3 = Theme.Blood
-BloodMoon.BackgroundTransparency = 1
-BloodMoon.BorderSizePixel = 0
-BloodMoon.Parent = BootBg
-local BMC = Instance.new("UICorner")
-BMC.CornerRadius = UDim.new(1, 0)
-BMC.Parent = BloodMoon
-
--- 龙名：BLOODY DRAGON 一字排开
-local NameText = Instance.new("TextLabel")
-NameText.AnchorPoint = Vector2.new(0.5, 0.5)
-NameText.Size = UDim2.fromOffset(420, 30)
-NameText.Position = UDim2.fromScale(0.5, 0.30)
-NameText.BackgroundTransparency = 1
-NameText.Text = "B L O O D Y   D R A G O N"
-NameText.TextColor3 = Theme.Blood
-NameText.Font = Enum.Font.GothamBlack
-NameText.TextSize = 20
-NameText.TextTransparency = 1
-NameText.ZIndex = 10
-NameText.Parent = BootBg
-
--- 龙身：五节骨鳞，逐节亮起后连成一道
-local SpineObjs = {}
-for i = 1, 5 do
-    local seg = Instance.new("Frame")
-    seg.AnchorPoint = Vector2.new(0.5, 0.5)
-    seg.Size = UDim2.fromOffset(0, 3)
-    seg.Position = UDim2.new(0.18 + (i - 1) * 0.16, 0, 0.48, 0)
-    seg.BackgroundColor3 = Theme.Blood
-    seg.BackgroundTransparency = 1
-    seg.BorderSizePixel = 0
-    seg.ZIndex = 8
-    seg.Parent = BootBg
-    table.insert(SpineObjs, seg)
-end
-
--- 龙爪：三道斜向爪痕
-local ClawObjs = {}
-for i = 1, 3 do
-    local claw = Instance.new("Frame")
-    claw.AnchorPoint = Vector2.new(0.5, 0.5)
-    claw.Size = UDim2.fromOffset(2, 0)
-    claw.Position = UDim2.new(0.32 + (i - 1) * 0.18, 0, 0.60, 0)
-    claw.BackgroundColor3 = Color3.fromRGB(255, 120, 60)
-    claw.BackgroundTransparency = 1
-    claw.BorderSizePixel = 0
-    claw.Rotation = 24
-    claw.ZIndex = 8
-    claw.Parent = BootBg
-    table.insert(ClawObjs, claw)
-end
-
-local SubText = Instance.new("TextLabel")
-SubText.AnchorPoint = Vector2.new(0.5, 0.5)
-SubText.Size = UDim2.fromOffset(320, 18)
-SubText.Position = UDim2.fromScale(0.5, 0.70)
-SubText.BackgroundTransparency = 1
-SubText.Text = "AWAKENING..."
-SubText.TextColor3 = Theme.Blood
-SubText.Font = Enum.Font.Code
-SubText.TextSize = 12
-SubText.TextTransparency = 1
-SubText.Parent = BootBg
-
-local AuthorLbl = Instance.new("TextLabel")
-AuthorLbl.AnchorPoint = Vector2.new(0.5, 0.5)
-AuthorLbl.Size = UDim2.fromOffset(320, 16)
-AuthorLbl.Position = UDim2.fromScale(0.5, 0.75)
-AuthorLbl.BackgroundTransparency = 1
-AuthorLbl.Text = "Author: 李佳 (yuh5710t)"
-AuthorLbl.TextColor3 = Color3.fromRGB(150, 90, 100)
-AuthorLbl.Font = Enum.Font.Code
-AuthorLbl.TextSize = 10
-AuthorLbl.TextTransparency = 1
-AuthorLbl.ZIndex = 10
-AuthorLbl.Parent = BootBg
-
-local BarBg = Instance.new("Frame")
-BarBg.AnchorPoint = Vector2.new(0.5, 0.5)
-BarBg.Size = UDim2.fromOffset(220, 2)
-BarBg.Position = UDim2.fromScale(0.5, 0.82)
-BarBg.BackgroundColor3 = Color3.fromRGB(60, 30, 36)
-BarBg.BackgroundTransparency = 1
-BarBg.BorderSizePixel = 0
-BarBg.Parent = BootBg
-
-local BarFill = Instance.new("Frame")
-BarFill.Size = UDim2.fromScale(0, 1)
-BarFill.BackgroundColor3 = Theme.Blood
-BarFill.BorderSizePixel = 0
-BarFill.Parent = BarBg
+    end
+end)
 -- >>>>>>>>>> 第 2 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 3 段开始 <<<<<<<<<<
--- 启动动画时序：血月升起 -> 龙名显形 -> 骨鳞逐节 -> 爪痕落下 -> 收尾
-task.spawn(function()
-    task.wait(0.15)
-    TweenService:Create(BloodMoon, TweenInfo.new(0.9, Enum.EasingStyle.Exponential), {
-        Size = UDim2.fromOffset(420, 420),
-        BackgroundTransparency = 0.88,
-    }):Play()
+-- ==================== 灵动岛 ====================
+local IslandW = 202
+local IslandH = 32
 
-    task.wait(0.35)
-    TweenService:Create(NameText, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {
-        TextTransparency = 0,
-    }):Play()
+local Island = Instance.new("Frame")
+Island.AnchorPoint = Vector2.new(0.5, 0)
+Island.Position = UDim2.new(0.5, 0, 0, 14)
+Island.Size = UDim2.fromOffset(IslandW, IslandH)
+Island.BackgroundColor3 = C.panel
+Island.BackgroundTransparency = 0.15
+Island.BorderSizePixel = 0
+Island.ZIndex = 50
+Island.Active = true
+Island.Parent = Root
 
-    task.wait(0.25)
-    for i, seg in ipairs(SpineObjs) do
-        TweenService:Create(seg, TweenInfo.new(0.18, Enum.EasingStyle.Linear), {
-            Size = UDim2.fromOffset(120, 3),
-            BackgroundTransparency = 0.1,
-        }):Play()
-        task.wait(0.07)
-    end
+local islandCorner = addCorner(Island, IslandH / 2)
+local islandStroke = makeAnimatedStroke(Island, 1.5)
 
-    task.wait(0.15)
-    for i, claw in ipairs(ClawObjs) do
-        TweenService:Create(claw, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Size = UDim2.fromOffset(2, 46 + i * 6),
-            BackgroundTransparency = 0.15,
-        }):Play()
-        task.wait(0.06)
-    end
+local IslandInner = Instance.new("CanvasGroup")
+IslandInner.Name = "IslandInner"
+IslandInner.Size = UDim2.fromScale(1, 1)
+IslandInner.BackgroundTransparency = 1
+IslandInner.BorderSizePixel = 0
+IslandInner.GroupTransparency = 0
+IslandInner.ZIndex = 2
+IslandInner.Parent = Island
 
-    task.wait(0.2)
-    TweenService:Create(SubText, TweenInfo.new(0.35), { TextTransparency = 0.2 }):Play()
-    TweenService:Create(AuthorLbl, TweenInfo.new(0.35), { TextTransparency = 0.3 }):Play()
-    TweenService:Create(BarBg, TweenInfo.new(0.35), { BackgroundTransparency = 0 }):Play()
+local NinjaLabel = Instance.new("TextLabel")
+NinjaLabel.AnchorPoint = Vector2.new(0, 0.5)
+NinjaLabel.Position = UDim2.new(0, 13, 0.5, 0)
+NinjaLabel.Size = UDim2.fromOffset(64, 20)
+NinjaLabel.BackgroundTransparency = 1
+NinjaLabel.Text = "DB UI"
+NinjaLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
+NinjaLabel.TextSize = 14
+NinjaLabel.Font = NOTIFY_FONT
+NinjaLabel.TextXAlignment = Enum.TextXAlignment.Left
+NinjaLabel.ZIndex = 52
+NinjaLabel.Parent = IslandInner
 
-    local t0 = tick()
-    while tick() - t0 < 2.2 do
-        local p = (tick() - t0) / 2.2
-        BarFill.Size = UDim2.fromScale(p, 1)
-        SubText.Text = "AWAKENING... " .. math.floor(p * 100) .. "%"
-        task.wait(0.02)
-    end
-    BarFill.Size = UDim2.fromScale(1, 1)
+local Div1 = Instance.new("Frame")
+Div1.AnchorPoint = Vector2.new(0.5, 0.5)
+Div1.Position = UDim2.new(0, 78, 0.5, 0)
+Div1.Size = UDim2.fromOffset(1, 13)
+Div1.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+Div1.BackgroundTransparency = 0.5
+Div1.BorderSizePixel = 0
+Div1.ZIndex = 52
+Div1.Parent = IslandInner
 
-    task.wait(0.45)
-    local MainGui = _G.SonicMainGui
-    if MainGui then
-        MainGui.Enabled = true
-    end
+local FpsLabel = Instance.new("TextLabel")
+FpsLabel.AnchorPoint = Vector2.new(0, 0.5)
+FpsLabel.Position = UDim2.new(0, 86, 0.5, 0)
+FpsLabel.Size = UDim2.fromOffset(28, 20)
+FpsLabel.BackgroundTransparency = 1
+FpsLabel.Text = "--"
+FpsLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
+FpsLabel.TextSize = 14
+FpsLabel.Font = UI_FONT
+FpsLabel.TextXAlignment = Enum.TextXAlignment.Left
+FpsLabel.ZIndex = 52
+FpsLabel.Parent = IslandInner
 
-    -- 整屏血闪一下后收掉
-    TweenService:Create(BootBg, TweenInfo.new(0.1), { BackgroundColor3 = Color3.fromRGB(120, 20, 30) }):Play()
-    task.wait(0.1)
-    TweenService:Create(BootBg, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
-    for _, o in ipairs(SpineObjs) do
-        TweenService:Create(o, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
-    end
-    for _, o in ipairs(ClawObjs) do
-        TweenService:Create(o, TweenInfo.new(0.4), { BackgroundTransparency = 1, Size = UDim2.fromOffset(2, 0) }):Play()
-    end
-    TweenService:Create(NameText, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
-    TweenService:Create(SubText, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
-    TweenService:Create(AuthorLbl, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
-    TweenService:Create(BarBg, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
-    TweenService:Create(BarFill, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
-    TweenService:Create(BloodMoon, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+local FpsUnit = Instance.new("TextLabel")
+FpsUnit.AnchorPoint = Vector2.new(0, 0.5)
+FpsUnit.Position = UDim2.new(0, 116, 0.5, 0)
+FpsUnit.Size = UDim2.fromOffset(18, 20)
+FpsUnit.BackgroundTransparency = 1
+FpsUnit.Text = "FPS"
+FpsUnit.TextColor3 = Color3.fromRGB(0, 0, 0)
+FpsUnit.TextSize = 11
+FpsUnit.Font = UI_FONT
+FpsUnit.TextXAlignment = Enum.TextXAlignment.Left
+FpsUnit.ZIndex = 52
+FpsUnit.Parent = IslandInner
 
-    task.wait(0.55)
-    BootGui:Destroy()
-end)
+local Div2 = Instance.new("Frame")
+Div2.AnchorPoint = Vector2.new(0.5, 0.5)
+Div2.Position = UDim2.new(0, 138, 0.5, 0)
+Div2.Size = UDim2.fromOffset(1, 13)
+Div2.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+Div2.BackgroundTransparency = 0.5
+Div2.BorderSizePixel = 0
+Div2.ZIndex = 52
+Div2.Parent = IslandInner
+
+local PingLabel = Instance.new("TextLabel")
+PingLabel.AnchorPoint = Vector2.new(0, 0.5)
+PingLabel.Position = UDim2.new(0, 144, 0.5, 0)
+PingLabel.Size = UDim2.fromOffset(28, 20)
+PingLabel.BackgroundTransparency = 1
+PingLabel.Text = "--"
+PingLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
+PingLabel.TextSize = 14
+PingLabel.Font = UI_FONT
+PingLabel.TextXAlignment = Enum.TextXAlignment.Left
+PingLabel.ZIndex = 52
+PingLabel.Parent = IslandInner
+
+local PingUnit = Instance.new("TextLabel")
+PingUnit.AnchorPoint = Vector2.new(0, 0.5)
+PingUnit.Position = UDim2.new(0, 174, 0.5, 0)
+PingUnit.Size = UDim2.fromOffset(18, 20)
+PingUnit.BackgroundTransparency = 1
+PingUnit.Text = "ms"
+PingUnit.TextColor3 = Color3.fromRGB(0, 0, 0)
+PingUnit.TextSize = 11
+PingUnit.Font = UI_FONT
+PingUnit.TextXAlignment = Enum.TextXAlignment.Left
+PingUnit.ZIndex = 52
+PingUnit.Parent = IslandInner
+
+-- ==================== FPS / Ping ====================
+local fpsAcc, fpsFrames = 0, 0
+do
+    local pingAcc = 1
+    local pingItem = nil
+    connect(RunService.RenderStepped, function(dt)
+        fpsAcc += dt
+        fpsFrames += 1
+        if fpsAcc >= 0.75 then
+            FpsLabel.Text = tostring(math.floor(fpsFrames / fpsAcc + 0.5))
+            fpsAcc = 0
+            fpsFrames = 0
+        end
+        pingAcc += dt
+        if pingAcc >= 1 then
+            pingAcc = 0
+            local ping = 0
+            pcall(function()
+                if not (pingItem and pingItem.Parent) then
+                    local network = game:GetService("Stats"):FindFirstChild("Network")
+                    local ss = network and network:FindFirstChild("ServerStatsItem")
+                    pingItem = ss and ss:FindFirstChild("Data Ping") or nil
+                end
+                if pingItem then ping = tonumber(pingItem:GetValue()) or 0 end
+            end)
+            if ping <= 0 then
+                pcall(function() ping = LP:GetNetworkPing() * 1000 end)
+            end
+            if ping > 0 then
+                PingLabel.Text = tostring(math.floor(ping + 0.5))
+            end
+        end
+    end)
+end
 -- >>>>>>>>>> 第 3 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 4 段开始 <<<<<<<<<<
--- 主窗口骨架
-local MainGui = Instance.new("ScreenGui")
-MainGui.Name = "SonicGlassUI"
-MainGui.IgnoreGuiInset = true
-MainGui.ResetOnSpawn = false
-MainGui.DisplayOrder = 50
-MainGui.Enabled = false
-MainGui.Parent = CoreGui
-_G.SonicMainGui = MainGui
+-- ==================== 主面板 ====================
+local openMain, closeMain
 
-local WIN_W, WIN_H = 500, 336
-local RADIUS = 16
-local TOP_H = 40
-local STATUS_H = 22
-local NAV_X = 12
-local NAV_W = 106
-local NAV_Y = 46
-local GAP = 7
-local CONTENT_X = NAV_X + NAV_W + GAP
-local FLOAT_SIZE = 42
-local CARD_W, CARD_H = 148, 30
+local Main = Instance.new("Frame")
+Main.Name = "MainPanel"
+Main.AnchorPoint = Vector2.new(0.5, 0.5)
+Main.Position = UDim2.new(0.5, 0, 0.5, 0)
+Main.Size = UDim2.fromOffset(400, 320)
+Main.BackgroundColor3 = C.panel
+Main.BackgroundTransparency = 0.05
+Main.BorderSizePixel = 0
+Main.ClipsDescendants = true
+Main.Visible = false
+Main.Active = true
+Main.ZIndex = 10
+Main.Parent = Root
+addCorner(Main, 22)
+makeAnimatedStroke(Main, 2.5)
 
-local MainFrame = Instance.new("Frame")
-MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-MainFrame.Size = UDim2.fromOffset(WIN_W, WIN_H)
-MainFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-MainFrame.BackgroundTransparency = 0.96
-MainFrame.BorderSizePixel = 0
-MainFrame.ClipsDescendants = true
-MainFrame.Parent = MainGui
-local MFC = Instance.new("UICorner")
-MFC.CornerRadius = UDim.new(0, RADIUS)
-MFC.Parent = MainFrame
+-- ==================== 右侧上滑退出 / 减号 ====================
+local SideControls = Instance.new("Frame")
+SideControls.AnchorPoint = Vector2.new(0, 0)
+SideControls.Position = UDim2.new(1, 6, 0, 0)
+SideControls.Size = UDim2.fromOffset(30, 320)
+SideControls.BackgroundTransparency = 1
+SideControls.BorderSizePixel = 0
+SideControls.ZIndex = 30
+SideControls.Parent = Main
 
-local MFStroke = Instance.new("UIStroke")
-MFStroke.Color = Theme.Accent
-MFStroke.Thickness = 1.5
-MFStroke.Transparency = 0.1
-MFStroke.Parent = MainFrame
+local SwipeBar = Instance.new("Frame")
+SwipeBar.Size = UDim2.fromOffset(30, 282)
+SwipeBar.Position = UDim2.fromOffset(0, 0)
+SwipeBar.BackgroundColor3 = C.card
+SwipeBar.BackgroundTransparency = 0.15
+SwipeBar.BorderSizePixel = 0
+SwipeBar.Active = true
+SwipeBar.ZIndex = 31
+SwipeBar.Parent = SideControls
+addCorner(SwipeBar, 15)
+makeAnimatedStroke(SwipeBar, 1.5)
 
-local StrokeGrad = Instance.new("UIGradient")
-StrokeGrad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Theme.Accent),
-    ColorSequenceKeypoint.new(1, Theme.Accent2),
-})
-StrokeGrad.Parent = MFStroke
+local SwipeIcon = Instance.new("TextLabel")
+SwipeIcon.Size = UDim2.fromScale(1, 1)
+SwipeIcon.BackgroundTransparency = 1
+SwipeIcon.Text = "↑"
+SwipeIcon.TextColor3 = C.dim
+SwipeIcon.TextSize = 16
+SwipeIcon.Font = Enum.Font.GothamBold
+SwipeIcon.ZIndex = 32
+SwipeIcon.Parent = SwipeBar
 
-local WinScale = Instance.new("UIScale")
-WinScale.Scale = 1
-WinScale.Parent = MainFrame
+local MinusCircle = Instance.new("TextButton")
+MinusCircle.Size = UDim2.fromOffset(30, 30)
+MinusCircle.Position = UDim2.fromOffset(0, 290)
+MinusCircle.BackgroundColor3 = C.card
+MinusCircle.BackgroundTransparency = 0.15
+MinusCircle.BorderSizePixel = 0
+MinusCircle.Text = "−"
+MinusCircle.TextColor3 = C.text
+MinusCircle.TextSize = 18
+MinusCircle.Font = Enum.Font.GothamBold
+MinusCircle.AutoButtonColor = false
+MinusCircle.ZIndex = 31
+MinusCircle.Parent = SideControls
+addCorner(MinusCircle, 999)
+makeAnimatedStroke(MinusCircle, 1.5)
 
-local BgImage = Instance.new("ImageLabel")
-BgImage.Size = UDim2.fromScale(1, 1)
-BgImage.BackgroundTransparency = 1
-BgImage.ScaleType = Enum.ScaleType.Crop
-BgImage.ZIndex = 0
-BgImage.Parent = MainFrame
-L(BgImage, IMG_BG, "sonic_bg_new")
+MinusCircle.Activated:Connect(function()
+    if closeMain then closeMain() end
+end)
 
-local BgOverlay = Instance.new("Frame")
-BgOverlay.Size = UDim2.fromScale(1, 1)
-BgOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-BgOverlay.BackgroundTransparency = 0.45
-BgOverlay.BorderSizePixel = 0
-BgOverlay.ZIndex = 1
-BgOverlay.Parent = MainFrame
-local BgOvC = Instance.new("UICorner")
-BgOvC.CornerRadius = UDim.new(0, RADIUS)
-BgOvC.Parent = BgOverlay
-local BgOvGrad = Instance.new("UIGradient")
-BgOvGrad.Rotation = 90
-BgOvGrad.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.25),
-    NumberSequenceKeypoint.new(0.6, 0.55),
-    NumberSequenceKeypoint.new(1, 0.9),
-})
-BgOvGrad.Parent = BgOverlay
--- >>>>>>>>>> 第 4 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 5 段开始 <<<<<<<<<<
--- 标题栏
-local TopBar = Instance.new("Frame")
-TopBar.Size = UDim2.new(1, 0, 0, TOP_H)
-TopBar.BackgroundTransparency = 1
-TopBar.ZIndex = 10
-TopBar.Parent = MainFrame
+local swipeStartY = nil
+SwipeBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        swipeStartY = input.Position.Y
+    end
+end)
+SwipeBar.InputEnded:Connect(function(input)
+    if not swipeStartY then return end
+    if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local dy = input.Position.Y - swipeStartY
+        swipeStartY = nil
+        if dy < -30 and closeMain then closeMain() end
+    end
+end)
 
-local TitleTxt = Instance.new("TextLabel")
-TitleTxt.Size = UDim2.fromOffset(140, TOP_H)
-TitleTxt.Position = UDim2.fromOffset(14, 0)
-TitleTxt.BackgroundTransparency = 1
-TitleTxt.Text = "S O N I C"
-TitleTxt.TextColor3 = Color3.fromRGB(255, 255, 255)
-TitleTxt.Font = Enum.Font.GothamBlack
-TitleTxt.TextSize = 14
-TitleTxt.TextXAlignment = Enum.TextXAlignment.Left
-TitleTxt.ZIndex = 11
-TitleTxt.Parent = TopBar
+-- ==================== 主面板内容 ====================
+local MainContent = Instance.new("Frame")
+MainContent.Size = UDim2.fromScale(1, 1)
+MainContent.BackgroundTransparency = 1
+MainContent.BorderSizePixel = 0
+MainContent.ZIndex = 3
+MainContent.Parent = Main
 
-local AuthorTag = Instance.new("TextLabel")
-AuthorTag.Size = UDim2.fromOffset(180, TOP_H)
-AuthorTag.Position = UDim2.fromOffset(100, 0)
-AuthorTag.BackgroundTransparency = 1
-AuthorTag.Text = "by 李佳 (yuh5710t)"
-AuthorTag.TextColor3 = Theme.Accent
-AuthorTag.Font = Enum.Font.Code
-AuthorTag.TextSize = 8
-AuthorTag.TextScaled = false
-AuthorTag.TextXAlignment = Enum.TextXAlignment.Left
-AuthorTag.ZIndex = 11
-AuthorTag.Parent = TopBar
+local BrandLabel = Instance.new("TextLabel")
+BrandLabel.Position = UDim2.fromOffset(12, 10)
+BrandLabel.Size = UDim2.fromOffset(104, 20)
+BrandLabel.BackgroundTransparency = 1
+BrandLabel.Text = "DB UI"
+BrandLabel.TextColor3 = C.text
+BrandLabel.TextSize = 16
+BrandLabel.Font = NOTIFY_FONT
+BrandLabel.TextXAlignment = Enum.TextXAlignment.Left
+BrandLabel.ZIndex = 4
+BrandLabel.Parent = MainContent
 
-local TopLine = Instance.new("Frame")
-TopLine.Size = UDim2.new(1, -28, 0, 1)
-TopLine.Position = UDim2.new(0, 14, 1, 0)
-TopLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-TopLine.BackgroundTransparency = 0.75
-TopLine.BorderSizePixel = 0
-TopLine.ZIndex = 11
-TopLine.Parent = TopBar
-
-local LockBtn = Instance.new("TextButton")
-LockBtn.Size = UDim2.fromOffset(22, 22)
-LockBtn.Position = UDim2.new(1, -94, 0, 9)
-LockBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-LockBtn.BackgroundTransparency = 0.8
-LockBtn.Text = "="
-LockBtn.TextColor3 = Color3.fromRGB(90, 100, 120)
-LockBtn.Font = Enum.Font.GothamBold
-LockBtn.TextSize = 11
-LockBtn.TextScaled = false
-LockBtn.AutoButtonColor = false
-LockBtn.ZIndex = 11
-LockBtn.Parent = TopBar
-local LBC = Instance.new("UICorner")
-LBC.CornerRadius = UDim.new(0, 6)
-LBC.Parent = LockBtn
-
-local MinBtn = Instance.new("TextButton")
-MinBtn.Size = UDim2.fromOffset(22, 22)
-MinBtn.Position = UDim2.new(1, -62, 0, 9)
-MinBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-MinBtn.BackgroundTransparency = 0.8
-MinBtn.Text = "-"
-MinBtn.TextColor3 = Color3.fromRGB(50, 50, 50)
-MinBtn.Font = Enum.Font.GothamBold
-MinBtn.TextSize = 13
-MinBtn.TextScaled = false
-MinBtn.AutoButtonColor = false
-MinBtn.ZIndex = 11
-MinBtn.Parent = TopBar
-local MBC = Instance.new("UICorner")
-MBC.CornerRadius = UDim.new(1, 0)
-MBC.Parent = MinBtn
-
-local CloseBtn = Instance.new("TextButton")
-CloseBtn.Size = UDim2.new(22, 22)
-CloseBtn.Position = UDim2.new(1, -30, 0, 9)
-CloseBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-CloseBtn.BackgroundTransparency = 0.8
-CloseBtn.Text = "X"
-CloseBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
-CloseBtn.Font = Enum.Font.GothamBold
-CloseBtn.TextSize = 10
-CloseBtn.TextScaled = false
-CloseBtn.AutoButtonColor = false
-CloseBtn.ZIndex = 11
-CloseBtn.Parent = TopBar
-local CBC = Instance.new("UICorner")
-CBC.CornerRadius = UDim.new(0, 6)
-CBC.Parent = CloseBtn
--- >>>>>>>>>> 第 5 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 6 段开始 <<<<<<<<<<
--- 左侧标签栏（TextScaled 关闭，字一定显示）
-local Nav = Instance.new("Frame")
-Nav.Size = UDim2.new(NAV_W, 208)
-Nav.Position = UDim2.fromOffset(NAV_X, NAV_Y)
-Nav.BackgroundTransparency = 1
-Nav.ZIndex = 5
-Nav.Parent = MainFrame
-
-local NavBg = Instance.new("Frame")
-NavBg.Size = UDim2.fromScale(1, 1)
-NavBg.BackgroundColor3 = Theme.PanelBg
-NavBg.BackgroundTransparency = 0.45
-NavBg.BorderSizePixel = 0
-NavBg.ZIndex = 4
-NavBg.Parent = Nav
-local NavBgC = Instance.new("UICorner")
-NavBgC.CornerRadius = UDim.new(0, 12)
-NavBgC.Parent = NavBg
-local NavBgS = Instance.new("UIStroke")
-NavBgS.Color = Color3.fromRGB(255, 255, 255)
-NavBgS.Thickness = 1
-NavBgS.Transparency = 0.78
-NavBgS.Parent = NavBg
-
-local NavBar = Instance.new("Frame")
-NavBar.Size = UDim2.fromOffset(3, 24)
-NavBar.Position = UDim2.fromOffset(0, 8)
-NavBar.BackgroundColor3 = Theme.Accent
-NavBar.BorderSizePixel = 0
-NavBar.ZIndex = 7
-NavBar.Parent = Nav
-local NavBarC = Instance.new("UICorner")
-NavBarC.CornerRadius = UDim.new(1, 0)
-NavBarC.Parent = NavBar
+local Sidebar = Instance.new("ScrollingFrame")
+Sidebar.Position = UDim2.fromOffset(12, 36)
+Sidebar.Size = UDim2.new(0, 120, 1, -92)
+Sidebar.BackgroundTransparency = 1
+Sidebar.BorderSizePixel = 0
+Sidebar.ScrollBarThickness = 2
+Sidebar.ScrollBarImageColor3 = C.divider
+Sidebar.CanvasSize = UDim2.fromOffset(0, 14 * 28)
+Sidebar.ZIndex = 4
+Sidebar.Parent = MainContent
 
 local Content = Instance.new("Frame")
-Content.Size = UDim2.new(1, -(CONTENT_X + 12), 1, -(NAV_Y + STATUS_H + 12))
-Content.Position = UDim2.fromOffset(CONTENT_X, NAV_Y)
+Content.Position = UDim2.fromOffset(140, 10)
+Content.Size = UDim2.new(1, -152, 1, -20)
 Content.BackgroundTransparency = 1
-Content.ClipsDescendants = true
-Content.ZIndex = 5
-Content.Parent = MainFrame
+Content.ZIndex = 4
+Content.Parent = MainContent
 
-local Tabs = { "主功能", "更新日志", "通用/杂顶", "设置" }
-local tabBtns = {}
-local Pages = {}
-local curPage = nil
+local rows = Instance.new("ScrollingFrame")
+rows.Position = UDim2.fromOffset(0, 0)
+rows.Size = UDim2.fromScale(1, 1)
+rows.BackgroundTransparency = 1
+rows.BorderSizePixel = 0
+rows.ScrollBarThickness = 2
+rows.ScrollBarImageColor3 = C.divider
+rows.CanvasSize = UDim2.fromOffset(0, 224)
+rows.ZIndex = 4
+rows.Parent = Content
 
-local function SelectTab(idx)
-    for i, b in ipairs(tabBtns) do
-        if i == idx then
-            b.TextColor3 = Color3.fromRGB(120, 200, 255)
-            b.BackgroundTransparency = 0.82
+local ProfileFrame = Instance.new("Frame")
+ProfileFrame.AnchorPoint = Vector2.new(0, 1)
+ProfileFrame.Position = UDim2.new(0, 12, 1, -10)
+ProfileFrame.Size = UDim2.fromOffset(220, 34)
+ProfileFrame.BackgroundTransparency = 1
+ProfileFrame.ClipsDescendants = true
+ProfileFrame.ZIndex = 4
+ProfileFrame.Parent = MainContent
+
+local Avatar = Instance.new("ImageLabel")
+Avatar.Size = UDim2.fromOffset(28, 28)
+Avatar.BackgroundColor3 = C.card
+Avatar.BackgroundTransparency = 0.3
+Avatar.BorderSizePixel = 0
+Avatar.ZIndex = 5
+Avatar.Parent = ProfileFrame
+addCorner(Avatar, 999)
+pcall(function()
+    Avatar.Image = Players:GetUserThumbnailAsync(LP.UserId,
+        Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+end)
+
+local NameLabel = Instance.new("TextLabel")
+NameLabel.Position = UDim2.fromOffset(36, 0)
+NameLabel.Size = UDim2.fromOffset(180, 16)
+NameLabel.BackgroundTransparency = 1
+NameLabel.Text = "@" .. LP.Name
+NameLabel.TextColor3 = C.text
+NameLabel.TextSize = 12
+NameLabel.Font = UI_FONT
+NameLabel.TextXAlignment = Enum.TextXAlignment.Left
+NameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+NameLabel.ZIndex = 5
+NameLabel.Parent = ProfileFrame
+
+local RegLabel = Instance.new("TextLabel")
+RegLabel.Position = UDim2.fromOffset(36, 16)
+RegLabel.Size = UDim2.fromOffset(180, 14)
+RegLabel.BackgroundTransparency = 1
+RegLabel.Text = "注册: " .. os.date("%Y-%m-%d", os.time() - LP.AccountAge * 86400)
+RegLabel.TextColor3 = C.dim
+RegLabel.TextSize = 9
+RegLabel.Font = UI_FONT
+RegLabel.TextXAlignment = Enum.TextXAlignment.Left
+RegLabel.TextTruncate = Enum.TextTruncate.AtEnd
+RegLabel.ZIndex = 5
+RegLabel.Parent = ProfileFrame
+-- >>>>>>>>>> 第 4 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 5 段开始 <<<<<<<<<<
+-- ==================== 分类和真实功能数据（名字不改名） ====================
+local CATEGORIES = { "主功能", "更新日志", "通用/杂顶", "设置" }
+
+local FUNC_LIST = {
+    { "AutoAttack",   "主功能" },
+    { "enable",       "主功能" },
+    { "enablenpc",    "主功能" },
+    { "teamcheck",    "主功能" },
+    { "friendcheck",  "主功能" },
+    { "WeaponHit",    "主功能" },
+    { "PurchaseChest","主功能" },
+    { "OpenChest",    "主功能" },
+    { "ESP_Enabled",  "通用/杂顶" },
+    { "ESP_Box",      "通用/杂顶" },
+    { "ESP_Skeleton", "通用/杂顶" },
+    { "ESP_Health",   "通用/杂顶" },
+    { "ESP_Distance", "通用/杂顶" },
+    { "ESP_TeamCheck","通用/杂顶" },
+    { "ESP_NPC",      "通用/杂顶" },
+    { "Highlight",    "通用/杂顶" },
+    { "AntiAfk",      "通用/杂顶" },
+    { "setfpscap",    "通用/杂顶" },
+    { "FullBright",   "通用/杂顶" },
+    { "Copy JobId",   "更新日志" },
+    { "Copy PlaceId", "更新日志" },
+    { "Rejoin",       "更新日志" },
+    { "Unload",       "设置" },
+}
+
+local EXAMPLES = {}
+for c = 1, #CATEGORIES do EXAMPLES[c] = {} end
+for _, item in ipairs(FUNC_LIST) do
+    local ci = 1
+    for i, c in ipairs(CATEGORIES) do
+        if c == item[2] then ci = i end
+    end
+    table.insert(EXAMPLES[ci], item[1])
+end
+
+local states = {}
+for c = 1, #CATEGORIES do
+    states[c] = {}
+    for e = 1, #EXAMPLES[c] do states[c][e] = false end
+end
+
+local inputValues, sliderValues = {}, {}
+for c = 1, #CATEGORIES do
+    inputValues[c] = ""
+    sliderValues[c] = 50
+end
+
+-- ==================== 右上角功能名堆叠 ====================
+local FUNC_ITEM_H = 46
+local FuncStack = Instance.new("Frame")
+FuncStack.AnchorPoint = Vector2.new(1, 0)
+FuncStack.Position = UDim2.new(1, -18, 0, 14)
+FuncStack.Size = UDim2.fromOffset(300, FUNC_ITEM_H)
+FuncStack.BackgroundTransparency = 1
+FuncStack.BorderSizePixel = 0
+FuncStack.Visible = true
+FuncStack.ZIndex = 300
+FuncStack.Parent = Root
+
+local funcItems = {}
+local function updateFuncStackSize()
+    FuncStack.Size = UDim2.fromOffset(300,
+        math.max(FUNC_ITEM_H, #funcItems * FUNC_ITEM_H))
+end
+local function getFuncIndex(key)
+    for i, item in ipairs(funcItems) do
+        if item.key == key then return i end
+    end
+    return nil
+end
+local function relayoutFuncItems()
+    for i, item in ipairs(funcItems) do
+        local targetY = (i - 1) * FUNC_ITEM_H
+        if item.tween then item.tween:Cancel() end
+        item.tween = TweenService:Create(item.label,
+            TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+            { Position = UDim2.new(1, 0, 0, targetY) })
+        item.tween:Play()
+    end
+    updateFuncStackSize()
+end
+local function addFuncItem(key, name)
+    if getFuncIndex(key) then return end
+    local label = Instance.new("TextLabel")
+    label.AnchorPoint = Vector2.new(1, 0)
+    label.Position = UDim2.new(1, 340, 0, 0)
+    label.Size = UDim2.fromOffset(300, 34)
+    label.BackgroundTransparency = 1
+    label.Text = name
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.TextSize = 20
+    label.Font = NOTIFY_FONT
+    label.TextXAlignment = Enum.TextXAlignment.Right
+    label.TextTransparency = 1
+    label.ZIndex = 301
+    label.Parent = FuncStack
+    local grad = Instance.new("UIGradient")
+    grad.Color = themeSeq(themeClock * 0.8)
+    grad.Parent = label
+    table.insert(labelGradients, grad)
+    table.insert(funcItems, 1, { key = key, name = name, label = label })
+    for i = 2, #funcItems do
+        local item = funcItems[i]
+        local targetY = (i - 1) * FUNC_ITEM_H
+        if item.tween then item.tween:Cancel() end
+        item.tween = TweenService:Create(item.label,
+            TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+            { Position = UDim2.new(1, 0, 0, targetY) })
+        item.tween:Play()
+    end
+    updateFuncStackSize()
+    local fromTop = math.random(1, 2) == 1
+    task.delay(0.55, function()
+        if not label or not label.Parent then return end
+        local idx = getFuncIndex(key)
+        if not idx then return end
+        local targetY = (idx - 1) * FUNC_ITEM_H
+        if fromTop then
+            label.Position = UDim2.new(1, 0, 0, targetY - 54)
         else
-            b.TextColor3 = Color3.fromRGB(215, 221, 231)
-            b.BackgroundTransparency = 1
+            label.Position = UDim2.new(1, 340, 0, targetY)
         end
-    end
-    TweenService:Create(NavBar, TweenInfo.new(0.22, Enum.EasingStyle.Quad), {
-        Position = UDim2.fromOffset(0, (idx - 1) * 31 + 8),
-    }):Play()
-end
-
-local function MakeTab(name, idx)
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, -10, 0, 28)
-    btn.Position = UDim2.fromOffset(5, (idx - 1) * 31 + 8)
-    btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    btn.BackgroundTransparency = 1
-    btn.Text = name
-    btn.TextColor3 = Color3.fromRGB(215, 221, 231)
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 11
-    btn.TextScaled = false
-    btn.TextTruncate = Enum.TextTruncate.AtEnd
-    btn.AutoButtonColor = false
-    btn.ZIndex = 6
-    btn.Parent = Nav
-    table.insert(tabBtns, btn)
-
-    local page = Instance.new("Frame")
-    page.Size = UDim2.fromScale(1, 1)
-    page.BackgroundTransparency = 1
-    page.Visible = false
-    page.ZIndex = 5
-    page.Parent = Content
-    Pages[idx] = page
-
-    btn.MouseButton1Up:Connect(function()
-        if curPage == page then
-            return
-        end
-        if curPage then
-            curPage.Visible = false
-        end
-        page.Visible = true
-        curPage = page
-        SelectTab(idx)
+        TweenService:Create(label,
+            TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+            { Position = UDim2.new(1, 0, 0, targetY), TextTransparency = 0 }):Play()
     end)
-
-    if idx == 1 then
-        page.Visible = true
-        curPage = page
-    end
 end
+local function removeFuncItem(key)
+    local idx = getFuncIndex(key)
+    if not idx then return end
+    local item = table.remove(funcItems, idx)
+    if item.tween then item.tween:Cancel() end
+    local y = item.label.Position.Y.Offset
+    TweenService:Create(item.label,
+        TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+        { Position = UDim2.new(1, 340, 0, y), TextTransparency = 1 }):Play()
+    task.delay(0.7, function()
+        if item.label then item.label:Destroy() end
+    end)
+    task.delay(0.2, relayoutFuncItems)
+end
+-- >>>>>>>>>> 第 5 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 6 段开始 <<<<<<<<<<
+-- ==================== 功能核心引用 ====================
+-- Flags / Funcs / BulletHook / Remote / Lighting 由第 9 段功能核心定义
+-- 这里只做分发：点一下快捷按钮就执行对应功能
 
-for i, name in ipairs(Tabs) do
-    MakeTab(name, i)
+local function runFunc(name)
+    if name == "AutoAttack" then
+        Flags.AutoAttack = not Flags.AutoAttack
+        Funcs.Attack(Flags.AutoAttack)
+        showToast("AutoAttack " .. (Flags.AutoAttack and "已启动" or "已停止"))
+
+    elseif name == "enable" then
+        BulletHook.enable = not BulletHook.enable
+        showToast("enable " .. (BulletHook.enable and "已启动" or "已停止"))
+
+    elseif name == "enablenpc" then
+        BulletHook.enablenpc = not BulletHook.enablenpc
+        showToast("enablenpc " .. (BulletHook.enablenpc and "已启动" or "已停止"))
+
+    elseif name == "teamcheck" then
+        BulletHook.teamcheck = not BulletHook.teamcheck
+        Flags.ESPTeamCheck = BulletHook.teamcheck
+        showToast("teamcheck " .. (BulletHook.teamcheck and "已启动" or "已停止"))
+
+    elseif name == "friendcheck" then
+        BulletHook.friendcheck = not BulletHook.friendcheck
+        showToast("friendcheck " .. (BulletHook.friendcheck and "已启动" or "已停止"))
+
+    elseif name == "WeaponHit" then
+        Flags.WeaponHit = not Flags.WeaponHit
+        Funcs.Chest(Flags.WeaponHit)
+        showToast("WeaponHit " .. (Flags.WeaponHit and "已启动" or "已停止"))
+
+    elseif name == "PurchaseChest" then
+        local fn = Remote({ "Remotes" }, "PurchaseChestKeyFunction")
+        if fn then
+            pcall(function() fn:InvokeServer(1, 25000) end)
+            showToast("PurchaseChestKey 已发送")
+        else
+            showToast("未找到 PurchaseChestKeyFunction")
+        end
+
+    elseif name == "OpenChest" then
+        local fn = Remote({ "Remotes" }, "OpenChestFunction")
+        if fn then
+            pcall(function() fn:InvokeServer(1, false) end)
+            showToast("OpenChest 已发送")
+        else
+            showToast("未找到 OpenChestFunction")
+        end
+
+    elseif name == "ESP_Enabled" then
+        Flags.ESP = not Flags.ESP
+        if not Flags.ESP then Funcs.ClearESP() end
+        showToast("ESP " .. (Flags.ESP and "已启动" or "已停止"))
+
+    elseif name == "ESP_Box" then
+        Flags.ESPBox = not Flags.ESPBox
+        showToast("ESP_Box " .. (Flags.ESPBox and "已启动" or "已停止"))
+
+    elseif name == "ESP_Skeleton" then
+        Flags.ESPSkeleton = not Flags.ESPSkeleton
+        showToast("ESP_Skeleton " .. (Flags.ESPSkeleton and "已启动" or "已停止"))
+
+    elseif name == "ESP_Health" then
+        Flags.ESPHealth = not Flags.ESPHealth
+        showToast("ESP_Health " .. (Flags.ESPHealth and "已启动" or "已停止"))
+
+    elseif name == "ESP_Distance" then
+        Flags.ESPDistance = not Flags.ESPDistance
+        showToast("ESP_Distance " .. (Flags.ESPDistance and "已启动" or "已停止"))
+
+    elseif name == "ESP_TeamCheck" then
+        Flags.ESPTeamCheck = not Flags.ESPTeamCheck
+        showToast("ESP_TeamCheck " .. (Flags.ESPTeamCheck and "已启动" or "已停止"))
+
+    elseif name == "ESP_NPC" then
+        Flags.ESPNPC = not Flags.ESPNPC
+        showToast("ESP_NPC " .. (Flags.ESPNPC and "已启动" or "已停止"))
+
+    elseif name == "Highlight" then
+        Flags.Highlight = not Flags.Highlight
+        if not Flags.Highlight then
+            for _, o in ipairs(workspace:GetDescendants()) do
+                if o:IsA("Highlight") and o.Name == "SonicHL" then
+                    pcall(function() o:Destroy() end)
+                end
+            end
+        end
+        showToast("Highlight " .. (Flags.Highlight and "已启动" or "已停止"))
+
+    elseif name == "AntiAfk" then
+        Flags.AntiAfk = not Flags.AntiAfk
+        Funcs.AntiAfk(Flags.AntiAfk)
+        showToast("AntiAfk " .. (Flags.AntiAfk and "已启动" or "已停止"))
+
+    elseif name == "setfpscap" then
+        if setfpscap then
+            pcall(function() setfpscap(240) end)
+            showToast("FPS 已解锁至 240")
+        else
+            showToast("执行器不支持 setfpscap")
+        end
+
+    elseif name == "FullBright" then
+        Flags.FullBright = not Flags.FullBright
+        pcall(function()
+            Lighting.Brightness = Flags.FullBright and 2 or 1
+            Lighting.ClockTime = Flags.FullBright and 14 or 12
+            Lighting.FogEnd = Flags.FullBright and 100000 or 1000
+            Lighting.GlobalShadows = not Flags.FullBright
+        end)
+        showToast("FullBright " .. (Flags.FullBright and "已启动" or "已停止"))
+
+    elseif name == "Copy JobId" then
+        if setclipboard then
+            pcall(function() setclipboard(game.JobId) end)
+            showToast("已复制 JobId")
+        else
+            showToast("不支持剪贴板")
+        end
+
+    elseif name == "Copy PlaceId" then
+        if setclipboard then
+            pcall(function() setclipboard(tostring(game.PlaceId)) end)
+            showToast("已复制 PlaceId")
+        else
+            showToast("不支持剪贴板")
+        end
+
+    elseif name == "Rejoin" then
+        pcall(function()
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP)
+        end)
+
+    elseif name == "Unload" then
+        Funcs.ClearESP()
+        for _, c in ipairs(connections) do
+            pcall(function() c:Disconnect() end)
+        end
+        Screen:Destroy()
+        BlurFX:Destroy()
+    end
 end
 -- >>>>>>>>>> 第 6 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 7 段开始 <<<<<<<<<<
--- 滚动容器：两列卡片网格
-local function MakeScroll(parent)
-    local wrap = Instance.new("Frame")
-    wrap.Size = UDim2.fromScale(1, 1)
-    wrap.BackgroundTransparency = 1
-    wrap.BorderSizePixel = 0
-    wrap.ClipsDescendants = true
-    wrap.ZIndex = 5
-    wrap.Parent = parent
+local quickButtons = {}
+local toggleRefs = {}
+local setQuickActive
+local removeQuickButton
+local activeQuickDrag = nil
 
-    local scroll = Instance.new("ScrollingFrame")
-    scroll.Size = UDim2.new(1, -6, 1, -4)
-    scroll.Position = UDim2.fromOffset(3, 2)
-    scroll.BackgroundTransparency = 1
-    scroll.BorderSizePixel = 0
-    scroll.ScrollBarThickness = 3
-    scroll.ScrollBarImageColor3 = Theme.Accent
-    scroll.ScrollBarImageTransparency = 0.4
-    scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-    scroll.ElasticBehavior = Enum.ElasticBehavior.Always
-    scroll.ScrollingDirection = Enum.ScrollingDirection.Y
-    scroll.ZIndex = 6
-    scroll.Parent = wrap
+local function makeQuickButton(key, name, cat, ex)
+    if quickButtons[key] then return end
 
-    local list = Instance.new("UIListLayout")
-    list.Padding = UDim.new(0, 6)
-    list.SortOrder = Enum.SortOrder.LayoutOrder
-    list.Parent = scroll
+    local btn = Instance.new("TextButton")
+    btn.AnchorPoint = Vector2.new(0.5, 0.5)
+    btn.Position = UDim2.fromScale(0.25 + math.random() * 0.5, 0.30 + math.random() * 0.40)
+    btn.Size = UDim2.fromOffset(96, 30)
+    btn.BackgroundColor3 = C.card
+    btn.BackgroundTransparency = 0.25
+    btn.BorderSizePixel = 0
+    btn.Text = name
+    btn.TextColor3 = C.text
+    btn.TextSize = 12
+    btn.Font = UI_FONT
+    btn.AutoButtonColor = false
+    btn.ZIndex = 250
+    btn.Parent = Root
+    addCorner(btn, 15)
 
-    local pad = Instance.new("UIPadding")
-    pad.PaddingTop = UDim.new(0, 4)
-    pad.PaddingLeft = UDim.new(0, 3)
-    pad.PaddingRight = UDim.new(0, 3)
-    pad.PaddingBottom = UDim.new(0, 4)
-    pad.Parent = scroll
+    local border = Instance.new("Frame")
+    border.Size = UDim2.fromScale(1, 1)
+    border.BackgroundTransparency = 1
+    border.Parent = btn
+    addCorner(border, 15)
 
-    list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        scroll.CanvasSize = UDim2.new(0, 0, 0, list.AbsoluteContentSize.Y + 8)
+    local staticStroke = Instance.new("UIStroke")
+    staticStroke.Thickness = 1.5
+    staticStroke.Color = C.dim2
+    staticStroke.Transparency = 0.15
+    staticStroke.Parent = border
+
+    local animStroke = makeAnimatedStroke(btn, 1.5)
+    animStroke.Transparency = 1
+
+    quickButtons[key] = {
+        btn = btn, name = name, cat = cat, ex = ex,
+        active = false,
+        staticStroke = staticStroke,
+        animStroke = animStroke,
+    }
+
+    local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
+    local moved, lastDragTime = false, 0
+
+    btn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch
+            or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            if activeQuickDrag and activeQuickDrag ~= key then return end
+            activeQuickDrag = key
+            dragging = true
+            dragInput = input
+            dragStart = input.Position
+            startPos = btn.Position
+            moved = false
+        end
     end)
 
-    return scroll, list
-end
-
-local Scrollers = {}
-local Lists = {}
-for i, page in ipairs(Pages) do
-    Scrollers[i], Lists[i] = MakeScroll(page)
-end
-
-for _, sc in ipairs(Scrollers) do
-    sc.InputEnded:Connect(function(input)
-        if input.UserInputType ~= Enum.UserInputType.Touch
-            and input.UserInputType ~= Enum.UserInputType.MouseWheel then
+    connect(UIS.InputChanged, function(input)
+        if not dragging or input ~= dragInput then return end
+        local delta
+        if input.UserInputType == Enum.UserInputType.Touch then
+            delta = input.Position - dragStart
+        elseif input.UserInputType == Enum.UserInputType.MouseMovement then
+            local cur = UIS:GetMouseLocation()
+            delta = Vector2.new(cur.X, cur.Y) - dragStart
+        else
             return
         end
-        local maxY = math.max(0, sc.AbsoluteCanvasSize.Y - sc.AbsoluteWindowSize.Y)
-        if sc.CanvasPosition.Y > maxY then
-            TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
-                CanvasPosition = Vector2.new(0, maxY),
-            }):Play()
+        if delta.Magnitude > 8 then moved = true end
+        if moved then
+            btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
+                                    startPos.Y.Scale, startPos.Y.Offset + delta.Y)
         end
+    end)
+
+    connect(UIS.InputEnded, function(input)
+        if not dragging or input ~= dragInput then return end
+        if input.UserInputType == Enum.UserInputType.Touch
+            or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+            dragInput = nil
+            dragStart = nil
+            if activeQuickDrag == key then activeQuickDrag = nil end
+            if moved then lastDragTime = os.clock() end
+        end
+    end)
+
+    -- 点一下就启动：拖动不算点击
+    btn.Activated:Connect(function()
+        if moved then return end
+        if os.clock() - lastDragTime < 0.25 then return end
+        local q = quickButtons[key]
+        if not q then return end
+        playToggleSound(q.active)
+        runFunc(q.name)
+    end)
+end
+
+setQuickActive = function(key, active)
+    local q = quickButtons[key]
+    if not q then return end
+    q.active = active
+    if active then
+        addFuncItem(key, q.name)
+        TweenService:Create(q.animStroke, TweenInfo.new(0.3), { Transparency = 0 }):Play()
+        TweenService:Create(q.staticStroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+        TweenService:Create(q.btn, TweenInfo.new(0.3), { BackgroundTransparency = 0.15 }):Play()
+    else
+        removeFuncItem(key)
+        TweenService:Create(q.animStroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+        TweenService:Create(q.staticStroke, TweenInfo.new(0.3), { Transparency = 0.15 }):Play()
+        TweenService:Create(q.btn, TweenInfo.new(0.3), { BackgroundTransparency = 0.25 }):Play()
+    end
+end
+
+removeQuickButton = function(key)
+    local q = quickButtons[key]
+    if not q then return end
+    quickButtons[key] = nil
+    removeFuncItem(key)
+    TweenService:Create(q.btn,
+        TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+        { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+    task.delay(0.25, function()
+        if q.btn then q.btn:Destroy() end
     end)
 end
 -- >>>>>>>>>> 第 7 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 8 段开始 <<<<<<<<<<
--- 状态栏 + 缩放手柄
-local StatusBar = Instance.new("Frame")
-StatusBar.AnchorPoint = Vector2.new(0.5, 1)
-StatusBar.Size = UDim2.new(1, -24, 0, STATUS_H)
-StatusBar.Position = UDim2.new(0.5, 0, 1, -6)
-StatusBar.BackgroundTransparency = 1
-StatusBar.ZIndex = 10
-StatusBar.Parent = MainFrame
+local quickButtons = {}
+local toggleRefs = {}
+local setQuickActive
+local removeQuickButton
+local activeQuickDrag = nil
 
-local TimeLbl = Instance.new("TextLabel")
-TimeLbl.Size = UDim2.fromOffset(200, STATUS_H)
-TimeLbl.Position = UDim2.fromOffset(10, 0)
-TimeLbl.BackgroundTransparency = 1
-TimeLbl.Text = "--:--:-- | FPS --"
-TimeLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-TimeLbl.Font = Enum.Font.Code
-TimeLbl.TextSize = 9
-TimeLbl.TextScaled = false
-TimeLbl.TextXAlignment = Enum.TextXAlignment.Left
-TimeLbl.ZIndex = 11
-TimeLbl.Parent = StatusBar
+-- ==================== 输入行 ====================
+local function makeInputRow(cat)
+    local row = Instance.new("CanvasGroup")
+    row.Size = UDim2.new(1, 0, 0, 28)
+    row.Position = UDim2.fromOffset(0, 170)
+    row.BackgroundColor3 = C.card
+    row.BackgroundTransparency = 0.25
+    row.BorderSizePixel = 0
+    row.GroupTransparency = 1
+    row.ZIndex = 4
+    row.Parent = rows
+    addCorner(row, 10)
 
-local CreditLbl = Instance.new("TextLabel")
-CreditLbl.AnchorPoint = Vector2.new(1, 0.5)
-CreditLbl.Size = UDim2.fromOffset(140, STATUS_H)
-CreditLbl.Position = UDim2.new(1, -16, 0.5, 0)
-CreditLbl.BackgroundTransparency = 1
-CreditLbl.Text = "SONIC by 李佳"
-CreditLbl.TextColor3 = Theme.Accent
-CreditLbl.Font = Enum.Font.Code
-CreditLbl.TextSize = 8
-CreditLbl.TextScaled = false
-CreditLbl.TextXAlignment = Enum.TextXAlignment.Right
-CreditLbl.ZIndex = 11
-CreditLbl.Parent = StatusBar
+    local label = Instance.new("TextLabel")
+    label.Position = UDim2.fromOffset(8, 0)
+    label.Size = UDim2.fromOffset(64, 28)
+    label.BackgroundTransparency = 1
+    label.Text = "输入示例"
+    label.TextColor3 = C.text
+    label.TextSize = 12
+    label.Font = UI_FONT
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 5
+    label.Parent = row
 
-local frames = 0
-local lastT = tick()
-RunService.RenderStepped:Connect(function()
-    frames = frames + 1
-    if tick() - lastT >= 1 then
-        TimeLbl.Text = os.date("%H:%M:%S") .. " | FPS " .. frames
-        frames = 0
-        lastT = tick()
-    end
-end)
+    local box = Instance.new("TextBox")
+    box.AnchorPoint = Vector2.new(1, 0.5)
+    box.Position = UDim2.new(1, -8, 0.5, 0)
+    box.Size = UDim2.fromOffset(100, 20)
+    box.BackgroundColor3 = C.card
+    box.BackgroundTransparency = 0.2
+    box.BorderSizePixel = 0
+    box.Text = inputValues[cat]
+    box.PlaceholderText = "输入..."
+    box.PlaceholderColor3 = C.dim
+    box.TextColor3 = C.text
+    box.TextSize = 11
+    box.Font = UI_FONT
+    box.ClearTextOnFocus = false
+    box.TextXAlignment = Enum.TextXAlignment.Left
+    box.ZIndex = 5
+    box.Parent = row
+    addCorner(box, 10)
 
-local ResizeGrip = Instance.new("TextButton")
-ResizeGrip.AnchorPoint = Vector2.new(1, 1)
-ResizeGrip.Size = UDim2.fromOffset(12, 12)
-ResizeGrip.Position = UDim2.new(1, -4, 1, -4)
-ResizeGrip.BackgroundTransparency = 1
-ResizeGrip.Text = "//"
-ResizeGrip.TextColor3 = Color3.fromRGB(255, 255, 255)
-ResizeGrip.Font = Enum.Font.GothamBold
-ResizeGrip.TextSize = 7
-ResizeGrip.TextScaled = false
-ResizeGrip.AutoButtonColor = false
-ResizeGrip.ZIndex = 12
-ResizeGrip.Parent = MainFrame
+    local pad = Instance.new("UIPadding")
+    pad.PaddingLeft = UDim.new(0, 7)
+    pad.PaddingRight = UDim.new(0, 7)
+    pad.Parent = box
 
-local resizing = false
-local resizeStart = nil
-local sizeStart = nil
-
-ResizeGrip.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-        resizing = true
-        resizeStart = Vector2.new(input.Position.X, input.Position.Y)
-        sizeStart = Vector2.new(MainFrame.Size.X.Offset, MainFrame.Size.Y.Offset)
-    end
-end)
-
-RunService.RenderStepped:Connect(function()
-    if not resizing then
-        return
-    end
-    local cur = UserInputService:GetMouseLocation()
-    local w = math.clamp(sizeStart.X + (cur.X - resizeStart.X), 440, 860)
-    local h = math.clamp(sizeStart.Y + (cur.Y - resizeStart.Y), 300, 640)
-    MainFrame.Size = UDim2.fromOffset(w, h)
-    Nav.Size = UDim2.new(NAV_W, h - NAV_Y - STATUS_H - 12)
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-        resizing = false
-    end
-end)
--- >>>>>>>>>> 第 8 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 9 段开始 <<<<<<<<<<
--- 组件工厂：卡片化按钮 / 开关
-local UI = {}
-
-local function styleHover(btn)
-    btn.MouseEnter:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.12), { BackgroundTransparency = 0.32 }):Play()
+    box:GetPropertyChangedSignal("Text"):Connect(function()
+        inputValues[cat] = box.Text
     end)
-    btn.MouseLeave:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.12), { BackgroundTransparency = 0.6 }):Play()
+
+    task.delay(0.5, function()
+        if row and row.Parent then
+            TweenService:Create(row,
+                TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                { Position = UDim2.fromOffset(0, 170), GroupTransparency = 0 }):Play()
+        end
     end)
 end
 
-local function cardBase(parent, layoutOrder)
-    local c = Instance.new("Frame")
-    c.Size = UDim2.new(0, CARD_W, 0, CARD_H)
-    c.BackgroundColor3 = Theme.Card
-    c.BackgroundTransparency = 0.42
-    c.BorderSizePixel = 0
-    c.LayoutOrder = layoutOrder
-    c.ClipsDescendants = true
-    c.ZIndex = 2
-    c.Parent = parent
-    local cc = Instance.new("UICorner")
-    cc.CornerRadius = UDim.new(0, 7)
-    cc.Parent = c
-    local cs = Instance.new("UIStroke")
-    cs.Color = Color3.fromRGB(255, 255, 255)
-    cs.Thickness = 1
-    cs.Transparency = 0.74
-    cs.Parent = c
-    return c
-end
+-- ==================== 滑块行 ====================
+local activeSlider = nil
+local function makeSliderRow(cat)
+    local row = Instance.new("CanvasGroup")
+    row.Size = UDim2.new(1, 0, 0, 28)
+    row.Position = UDim2.fromOffset(0, 202)
+    row.BackgroundColor3 = C.card
+    row.BackgroundTransparency = 0.25
+    row.BorderSizePixel = 0
+    row.GroupTransparency = 1
+    row.ZIndex = 4
+    row.Parent = rows
+    addCorner(row, 10)
 
-function UI.Button(parent, text, layoutOrder, callback)
-    local holder = cardBase(parent, layoutOrder)
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.fromScale(1, 1)
-    btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    btn.BackgroundTransparency = 0.6
-    btn.Text = text
-    btn.TextColor3 = Theme.TextMain
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 9
-    btn.TextScaled = true
-    btn.TextTruncate = Enum.TextTruncate.AtEnd
-    btn.AutoButtonColor = false
-    btn.ZIndex = 3
-    btn.Parent = holder
-    styleHover(btn)
-    btn.MouseButton1Up:Connect(function()
-        pcall(callback)
-    end)
-    return holder
-end
+    local label = Instance.new("TextLabel")
+    label.Position = UDim2.fromOffset(8, 0)
+    label.Size = UDim2.fromOffset(64, 28)
+    label.BackgroundTransparency = 1
+    label.Text = "滑动示例"
+    label.TextColor3 = C.text
+    label.TextSize = 12
+    label.Font = UI_FONT
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 5
+    label.Parent = row
 
-function UI.Label(parent, text, layoutOrder)
-    local holder = cardBase(parent, layoutOrder)
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -12, 1, -6)
-    lbl.Position = UDim2.fromOffset(6, 3)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = text
-    lbl.TextColor3 = Color3.fromRGB(220, 229, 243)
-    lbl.Font = Enum.Font.Code
-    lbl.TextSize = 8
-    lbl.TextScaled = true
-    lbl.TextWrapped = true
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.TextYAlignment = Enum.TextYAlignment.Center
-    lbl.ZIndex = 3
-    lbl.Parent = holder
-    return holder
-end
-
-function UI.Toggle(parent, text, layoutOrder, default, onChange)
-    local state = default and true or false
-    Flags[text] = state
-
-    local holder = cardBase(parent, layoutOrder)
-
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -42, 1, 0)
-    lbl.Position = UDim2.fromOffset(6, 0)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = text
-    lbl.TextColor3 = Theme.TextMain
-    lbl.Font = Enum.Font.GothamBold
-    lbl.TextSize = 9
-    lbl.TextScaled = true
-    lbl.TextTruncate = Enum.TextTruncate.AtEnd
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.ZIndex = 3
-    lbl.Parent = holder
+    local num = Instance.new("TextLabel")
+    num.AnchorPoint = Vector2.new(1, 0.5)
+    num.Position = UDim2.new(1, -110, 0.5, 0)
+    num.Size = UDim2.fromOffset(24, 28)
+    num.BackgroundTransparency = 1
+    num.Text = tostring(sliderValues[cat])
+    num.TextColor3 = C.text
+    num.TextSize = 11
+    num.Font = UI_FONT
+    num.TextXAlignment = Enum.TextXAlignment.Center
+    num.ZIndex = 5
+    num.Parent = row
 
     local track = Instance.new("Frame")
     track.AnchorPoint = Vector2.new(1, 0.5)
-    track.Size = UDim2.fromOffset(26, 13)
-    track.Position = UDim2.new(1, -6, 0.5, 0)
-    track.BackgroundColor3 = Color3.fromRGB(200, 210, 225)
+    track.Position = UDim2.new(1, -8, 0.5, 0)
+    track.Size = UDim2.fromOffset(90, 5)
+    track.BackgroundColor3 = C.divider
+    track.BackgroundTransparency = 0.1
     track.BorderSizePixel = 0
-    track.ZIndex = 3
-    track.Parent = holder
-    local tc = Instance.new("UICorner")
-    tc.CornerRadius = UDim.new(1, 0)
-    tc.Parent = track
+    track.ZIndex = 5
+    track.Parent = row
+    addCorner(track, 3)
+
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.fromScale(sliderValues[cat] / 100, 1)
+    fill.BackgroundColor3 = THEME_BLUE
+    fill.BorderSizePixel = 0
+    fill.ZIndex = 6
+    fill.Parent = track
+    addCorner(fill, 3)
 
     local knob = Instance.new("Frame")
-    knob.AnchorPoint = Vector2.new(0, 0.5)
-    knob.Size = UDim2.fromOffset(9, 9)
-    knob.Position = UDim2.fromOffset(2, 6.5)
+    knob.AnchorPoint = Vector2.new(0.5, 0.5)
+    knob.Position = UDim2.fromScale(sliderValues[cat] / 100, 0.5)
+    knob.Size = UDim2.fromOffset(12, 12)
     knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     knob.BorderSizePixel = 0
-    knob.ZIndex = 4
+    knob.ZIndex = 6
     knob.Parent = track
-    local kc = Instance.new("UICorner")
-    kc.CornerRadius = UDim.new(1, 0)
-    kc.Parent = knob
+    addCorner(knob, 999)
 
-    local function render()
-        if state then
-            track.BackgroundColor3 = Theme.Accent
-            knob.Position = UDim2.fromOffset(15, 6.5)
-        else
-            track.BackgroundColor3 = Color3.fromRGB(200, 210, 225)
-            knob.Position = UDim2.fromOffset(2, 6.5)
-        end
+    local hit = Instance.new("TextButton")
+    hit.AnchorPoint = Vector2.new(1, 0.5)
+    hit.Position = UDim2.new(1, -2, 0.5, 0)
+    hit.Size = UDim2.fromOffset(104, 24)
+    hit.BackgroundTransparency = 1
+    hit.Text = ""
+    hit.AutoButtonColor = false
+    hit.ZIndex = 7
+    hit.Parent = row
+
+    local function setValue(v)
+        v = math.clamp(math.floor(v + 0.5), 1, 100)
+        sliderValues[cat] = v
+        num.Text = tostring(v)
+        fill.Size = UDim2.fromScale(v / 100, 1)
+        knob.Position = UDim2.fromScale(v / 100, 0.5)
     end
-    render()
 
-    holder.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-            state = not state
-            Flags[text] = state
-            render()
-            pcall(onChange, state)
+    hit.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch
+            or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            activeSlider = { track = track, setValue = setValue }
+            local rel = (input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X
+            setValue(math.clamp(rel, 0, 1) * 99 + 1)
         end
     end)
 
-    return {
-        Set = function(_, v)
-            state = v and true or false
-            Flags[text] = state
-            render()
-        end,
-        Get = function()
-            return state
-        end,
-    }
+    task.delay(0.6, function()
+        if row and row.Parent then
+            TweenService:Create(row,
+                TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                { Position = UDim2.fromOffset(0, 202), GroupTransparency = 0 }):Play()
+        end
+    end)
+end
+-- >>>>>>>>>> 第 8 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 9 段开始 <<<<<<<<<<
+-- ==================== 功能开关行 ====================
+local function makeRow(cat, ex)
+    local name = EXAMPLES[cat][ex]
+    local key = tostring(cat) .. ":" .. name
+
+    local row = Instance.new("CanvasGroup")
+    row.Size = UDim2.new(1, 0, 0, 28)
+    row.Position = UDim2.fromOffset(0, (ex - 1) * 32 + 10)
+    row.BackgroundColor3 = C.card
+    row.BackgroundTransparency = 0.25
+    row.BorderSizePixel = 0
+    row.GroupTransparency = 1
+    row.ZIndex = 4
+    row.Parent = rows
+    addCorner(row, 10)
+
+    local label = Instance.new("TextLabel")
+    label.Position = UDim2.fromOffset(8, 0)
+    label.Size = UDim2.new(1, -56, 1, 0)
+    label.BackgroundTransparency = 1
+    label.Text = name
+    label.TextColor3 = C.text
+    label.TextSize = 12
+    label.Font = UI_FONT
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 5
+    label.Parent = row
+
+    local track = Instance.new("Frame")
+    track.AnchorPoint = Vector2.new(1, 0.5)
+    track.Position = UDim2.new(1, -8, 0.5, 0)
+    track.Size = UDim2.fromOffset(34, 20)
+    track.BackgroundColor3 = states[cat][ex] and THEME_BLUE or C.card
+    track.BackgroundTransparency = states[cat][ex] and 0.15 or 0.3
+    track.BorderSizePixel = 0
+    track.ZIndex = 5
+    track.Parent = row
+    addCorner(track, 10)
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.fromOffset(14, 14)
+    knob.Position = UDim2.fromOffset(states[cat][ex] and 17 or 3, 3)
+    knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    knob.BorderSizePixel = 0
+    knob.ZIndex = 6
+    knob.Parent = track
+    addCorner(knob, 999)
+
+    toggleRefs[key] = { track = track, knob = knob }
+
+    local hit = Instance.new("TextButton")
+    hit.Size = UDim2.fromScale(1, 1)
+    hit.BackgroundTransparency = 1
+    hit.Text = ""
+    hit.AutoButtonColor = false
+    hit.ZIndex = 7
+    hit.Parent = track
+
+    -- 开关只放 / 收快捷按钮；点快捷按钮才真正启动
+    hit.Activated:Connect(function()
+        local on = not states[cat][ex]
+        states[cat][ex] = on
+        playToggleSound(on)
+        showToast(on and (name .. " 快捷按钮已放置") or (name .. " 快捷按钮已移除"))
+        TweenService:Create(track, TweenInfo.new(0.2), {
+            BackgroundColor3 = on and THEME_BLUE or C.card,
+            BackgroundTransparency = on and 0.15 or 0.3,
+        }):Play()
+        TweenService:Create(knob,
+            TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+            { Position = UDim2.fromOffset(on and 17 or 3, 3) }):Play()
+        if on then
+            if not quickButtons[key] then
+                makeQuickButton(key, name, cat, ex)
+            end
+            setQuickActive(key, true)
+        else
+            if quickButtons[key] then
+                removeQuickButton(key)
+            end
+        end
+    end)
+
+    task.delay((ex - 1) * 0.08, function()
+        if row and row.Parent then
+            TweenService:Create(row,
+                TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                { Position = UDim2.fromOffset(0, (ex - 1) * 32), GroupTransparency = 0 }):Play()
+        end
+    end)
+end
+
+-- ==================== 分类切换 ====================
+local catButtons = {}
+local currentCat = 1
+local renderCategory
+
+renderCategory = function(cat)
+    currentCat = cat
+    activeSlider = nil
+    for i, btn in ipairs(catButtons) do
+        btn.BackgroundTransparency = (i == cat) and 0.3 or 1
+        btn.TextColor3 = (i == cat) and C.text or C.dim
+    end
+    for _, child in ipairs(rows:GetChildren()) do
+        if child:IsA("CanvasGroup") then child:Destroy() end
+    end
+    for e = 1, #EXAMPLES[cat] do
+        makeRow(cat, e)
+    end
+    makeInputRow(cat)
+    makeSliderRow(cat)
+end
+
+for i, name in ipairs(CATEGORIES) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 24)
+    btn.Position = UDim2.fromOffset(0, (i - 1) * 28)
+    btn.BackgroundColor3 = C.card
+    btn.BackgroundTransparency = 1
+    btn.BorderSizePixel = 1
+    btn.Text = name
+    btn.TextColor3 = C.dim
+    btn.TextSize = 12
+    btn.Font = UI_FONT
+    btn.AutoButtonColor = false
+    btn.TextTransparency = 1
+    btn.ZIndex = 5
+    btn.Parent = Sidebar
+    addCorner(btn, 10)
+    btn.Activated:Connect(function() renderCategory(i) end)
+    catButtons[i] = btn
+end
+
+local function animateSidebar()
+    for i, btn in ipairs(catButtons) do
+        local targetY = (i - 1) * 28
+        btn.Position = UDim2.fromOffset(0, targetY + 10)
+        btn.TextTransparency = 1
+        btn.BackgroundTransparency = 1
+        task.delay((i - 1) * 0.10, function()
+            if not btn or not btn.Parent then return end
+            TweenService:Create(btn,
+                TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                {
+                    Position = UDim2.fromOffset(0, targetY),
+                    TextTransparency = 0,
+                    BackgroundTransparency = (i == currentCat) and 0.3 or 1,
+                }):Play()
+        end)
+    end
 end
 -- >>>>>>>>>> 第 9 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 10 段开始 <<<<<<<<<<
--- 滑块卡片 + 折叠组（标题条只占顶部，body 用 row 包两卡）
-function UI.Slider(parent, text, layoutOrder, minV, maxV, default, onChange)
-    local value = default or minV
-    Flags[text] = value
+-- ==================== 顶部信息条 ====================
+local expanded = false
+local morphing = false
 
-    local holder = Instance.new("Frame")
-    holder.Size = UDim2.new(0, CARD_W, 0, 34)
-    holder.BackgroundColor3 = Theme.Card
-    holder.BackgroundTransparency = 0.42
-    holder.BorderSizePixel = 0
-    holder.LayoutOrder = layoutOrder
-    holder.ClipsDescendants = true
-    holder.ZIndex = 2
-    holder.Parent = parent
-    local hc = Instance.new("UICorner")
-    hc.CornerRadius = UDim.new(0, 7)
-    hc.Parent = holder
-    local hs = Instance.new("UIStroke")
-    hs.Color = Color3.fromRGB(255, 255, 255)
-    hs.Thickness = 1
-    hs.Transparency = 0.74
-    hs.Parent = holder
+local TopInfoLayer = Instance.new("Frame")
+TopInfoLayer.AnchorPoint = Vector2.new(0.5, 0.5)
+TopInfoLayer.Size = UDim2.fromOffset(356, 30)
+TopInfoLayer.BackgroundTransparency = 1
+TopInfoLayer.Visible = false
+TopInfoLayer.ZIndex = 40
+TopInfoLayer.Parent = Root
 
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -12, 0, 13)
-    lbl.Position = UDim2.fromOffset(6, 3)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = text
-    lbl.TextColor3 = Theme.TextMain
-    lbl.Font = Enum.Font.GothamBold
-    lbl.TextSize = 8
-    lbl.TextScaled = true
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.ZIndex = 3
-    lbl.Parent = holder
-
-    local valLbl = Instance.new("TextLabel")
-    valLbl.AnchorPoint = Vector2.new(1, 0)
-    valLbl.Size = UDim2.new(0, 38, 0, 13)
-    valLbl.Position = UDim2.new(1, -6, 0, 3)
-    valLbl.BackgroundTransparency = 1
-    valLbl.Text = tostring(math.floor(value))
-    valLbl.TextColor3 = Theme.Accent
-    valLbl.Font = Enum.Font.Code
-    valLbl.TextSize = 8
-    valLbl.TextScaled = false
-    valLbl.TextXAlignment = Enum.TextXAlignment.Right
-    valLbl.ZIndex = 3
-    valLbl.Parent = holder
-
-    local trackBg = Instance.new("Frame")
-    trackBg.AnchorPoint = Vector2.new(0.5, 1)
-    trackBg.Size = UDim2.new(1, -14, 0, 3)
-    trackBg.Position = UDim2.new(0.5, 0, 1, -6)
-    trackBg.BackgroundColor3 = Color3.fromRGB(205, 216, 231)
-    trackBg.BorderSizePixel = 0
-    trackBg.ZIndex = 3
-    trackBg.Parent = holder
-    local tbc = Instance.new("UICorner")
-    tbc.CornerRadius = UDim.new(1, 0)
-    tbc.Parent = trackBg
-
-    local fill = Instance.new("Frame")
-    fill.Size = UDim2.fromScale(0, 1)
-    fill.BackgroundColor3 = Theme.Accent
-    fill.BorderSizePixel = 0
-    fill.ZIndex = 4
-    fill.Parent = trackBg
-    local fc = Instance.new("UICorner")
-    fc.CornerRadius = UDim.new(1, 0)
-    fc.Parent = fill
-
-    local dragging = false
-    local function apply(x)
-        local w = trackBg.AbsoluteSize.X
-        local ratio = 0
-        if w > 0 then
-            ratio = math.clamp((x - trackBg.AbsolutePosition.X) / w, 0, 1)
-        end
-        value = minV + (maxV - minV) * ratio
-        fill.Size = UDim2.fromScale(ratio, 1)
-        valLbl.Text = tostring(math.floor(value))
-        Flags[text] = value
-        pcall(onChange, value)
-    end
-
-    trackBg.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            apply(input.Position.X)
-        end
-    end)
-    trackBg.InputChanged:Connect(function(input)
-        if dragging then
-            apply(input.Position.X)
-        end
-    end)
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
-    task.delay(0.05, function()
-        pcall(function()
-            local span = maxV - minV
-            if span <= 0 then span = 1 end
-            apply(trackBg.AbsolutePosition.X + (value - minV) / span * trackBg.AbsoluteSize.X)
-        end)
-    end)
-
-    return { Get = function() return value end }
+local function makeTopPill(text, x, width, radius)
+    local p = Instance.new("TextButton")
+    p.Position = UDim2.fromOffset(x, 0)
+    p.Size = UDim2.fromOffset(width, 30)
+    p.BackgroundColor3 = C.card
+    p.BackgroundTransparency = 0.25
+    p.BorderSizePixel = 0
+    p.Text = text
+    p.TextColor3 = C.text
+    p.TextSize = 12
+    p.Font = UI_FONT
+    p.AutoButtonColor = false
+    p.ZIndex = 41
+    p.Parent = TopInfoLayer
+    addCorner(p, radius)
+    makeAnimatedStroke(p, 1.5)
+    return p
 end
 
-function UI.Collapse(parent, title, layoutOrder)
-    local open = false
+local TimePill = makeTopPill("0:00", 0, 64, 10)
+local FpsPill  = makeTopPill("FPS: --", 72, 74, 14)
+local PingPill = makeTopPill("Ping: --", 154, 82, 18)
+local ClearBtn = makeTopPill("清理快捷按钮", 244, 112, 12)
 
-    local holder = Instance.new("Frame")
-    holder.Size = UDim2.new(1, 0, 0, 22)
-    holder.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    holder.BackgroundTransparency = 0.55
-    holder.BorderSizePixel = 0
-    holder.LayoutOrder = layoutOrder
-    holder.ClipsDescendants = false
-    holder.ZIndex = 2
-    holder.Parent = parent
-    local hc = Instance.new("UICorner")
-    hc.CornerRadius = UDim.new(0, 7)
-    hc.Parent = holder
-
-    -- 标题条固定高度，不压住下方卡片（这是"点卡片切标签"的根因）
-    local head = Instance.new("TextButton")
-    head.Size = UDim2.new(1, 0, 0, 22)
-    head.BackgroundTransparency = 1
-    head.Text = " + " .. title
-    head.TextColor3 = Theme.TextMain
-    head.Font = Enum.Font.GothamBold
-    head.TextSize = 9
-    head.TextScaled = false
-    head.TextXAlignment = Enum.TextXAlignment.Left
-    head.AutoButtonColor = false
-    head.ZIndex = 3
-    head.Parent = holder
-
-    local body = Instance.new("Frame")
-    body.Size = UDim2.new(1, -8, 0, 0)
-    body.Position = UDim2.fromOffset(4, 24)
-    body.BackgroundTransparency = 1
-    body.Visible = false
-    body.ZIndex = 2
-    body.Parent = holder
-
-    local list = Instance.new("UIListLayout")
-    list.Padding = UDim.new(0, 6)
-    list.SortOrder = Enum.SortOrder.LayoutOrder
-    list.Parent = body
-
-    list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        if open then
-            body.Size = UDim2.new(1, -8, 0, list.AbsoluteContentSize.Y)
-            holder.Size = UDim2.new(1, 0, 0, 24 + list.AbsoluteContentSize.Y)
-        end
-    end)
-
-    -- 每行一个 row，row 内用 Grid 排两张卡（避开 AutomaticSize+Grid 高度算 0 的坑）
-    local function Row(lo)
-        local r = Instance.new("Frame")
-        r.Size = UDim2.new(1, 0, 0, CARD_H)
-        r.BackgroundTransparency = 1
-        r.BorderSizePixel = 0
-        r.LayoutOrder = lo
-        r.ZIndex = 2
-        r.Parent = body
-        local g = Instance.new("UIGridLayout")
-        g.CellSize = UDim2.new(0, CARD_W, 0, CARD_H)
-        g.CellPadding = UDim2.new(0, 6, 0, 0)
-        g.SortOrder = Enum.SortOrder.LayoutOrder
-        g.FillDirection = Enum.FillDirection.Horizontal
-        g.FillDirectionMaxCells = 2
-        g.StartCorner = Enum.StartCorner.TopLeft
-        g.HorizontalAlignment = Enum.HorizontalAlignment.Left
-        g.VerticalAlignment = Enum.VerticalAlignment.Top
-        g.Parent = r
-        g:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-            r.Size = UDim2.new(1, 0, 0, g.AbsoluteContentSize.Y)
-        end)
-        return r
+task.spawn(function()
+    while task.wait(1) do
+        TimePill.Text = os.date("!%H:%M", os.time() + 8 * 3600)
     end
+end)
 
-    head.MouseButton1Up:Connect(function()
-        open = not open
-        head.Text = (open and " - " or " + ") .. title
-        body.Visible = open
-        if open then
-            task.wait()
-            body.Size = UDim2.new(1, -8, 0, list.AbsoluteContentSize.Y)
-            holder.Size = UDim2.new(1, 0, 0, 24 + list.AbsoluteContentSize.Y)
-        else
-            holder.Size = UDim2.new(1, 0, 0, 22)
+connect(RunService.RenderStepped, function()
+    FpsPill.Text  = "FPS: " .. FpsLabel.Text
+    PingPill.Text = "Ping: " .. PingLabel.Text
+end)
+
+ClearBtn.Activated:Connect(function()
+    for c = 1, #CATEGORIES do
+        for e = 1, #EXAMPLES[c] do
+            states[c][e] = false
         end
-    end)
+    end
+    local list = {}
+    for key, q in pairs(quickButtons) do
+        table.insert(list, q)
+        quickButtons[key] = nil
+        removeFuncItem(key)
+    end
+    for _, q in ipairs(list) do
+        TweenService:Create(q.btn,
+            TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+            { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+        task.delay(0.25, function()
+            if q.btn then q.btn:Destroy() end
+        end)
+    end
+    for _, ref in pairs(toggleRefs) do
+        if ref.track and ref.track.Parent then
+            ref.track.BackgroundColor3 = C.card
+            ref.track.BackgroundTransparency = 0.3
+            ref.knob.Position = UDim2.fromOffset(3, 3)
+        end
+    end
+end)
 
-    return Row
+-- ==================== 尺寸自适应 ====================
+local function updateSideControls()
+    local h = Main.Size.Y.Offset
+    if h <= 0 then return end
+    SideControls.Size = UDim2.fromOffset(30, h)
+    SwipeBar.Size = UDim2.fromOffset(30, math.max(36, h - 38))
+    MinusCircle.Position = UDim2.fromOffset(0, h - 30)
 end
+
+local function updateLayout()
+    local cam = workspace.CurrentCamera
+    local vp = cam and cam.ViewportSize or Vector2.new(800, 450)
+    local portrait = vp.Y > vp.X
+    local w, h
+    if portrait then
+        w = math.clamp(vp.X * 0.85, 300, 440)
+        h = math.clamp(vp.Y * 0.55, 300, 460)
+    else
+        w = math.clamp(vp.X * 0.50, 380, 540)
+        h = math.clamp(vp.Y * 0.65, 300, 460)
+    end
+    Main.Size = UDim2.fromOffset(w, h)
+    Main.Position = UDim2.new(0.5, 0, 0.5, 0)
+    updateSideControls()
+    TopInfoLayer.Position = UDim2.new(0.5, 0, 0.5, -h / 2 - 30)
+end
+updateLayout()
+if workspace.CurrentCamera then
+    connect(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), updateLayout)
+end
+
+-- ==================== 打开 / 关闭 ====================
+openMain = function()
+    if expanded or morphing then return end
+    expanded = true
+    morphing = true
+    BlurFX.Enabled = true
+    TweenService:Create(BlurFX,
+        TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { Size = 14 }):Play()
+    Main.Visible = false
+    Island.Visible = true
+    TweenService:Create(IslandInner, TweenInfo.new(0.2), { GroupTransparency = 1 }):Play()
+    local tw = TweenService:Create(Island,
+        TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+        { AnchorPoint = Vector2.new(0.5, 0.5), Position = Main.Position, Size = Main.Size })
+    tw:Play()
+    TweenService:Create(islandCorner,
+        TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+        { CornerRadius = UDim.new(0, 22) }):Play()
+    TweenService:Create(islandStroke,
+        TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+        { Thickness = 2.5 }):Play()
+    tw.Completed:Connect(function()
+        if not expanded then return end
+        Main.Visible = true
+        Island.Visible = false
+        TopInfoLayer.Visible = true
+        animateSidebar()
+        renderCategory(currentCat)
+        morphing = false
+    end)
+end
+
+closeMain = function()
+    if not expanded or morphing then return end
+    expanded = false
+    morphing = true
+    TopInfoLayer.Visible = false
+    TweenService:Create(BlurFX,
+        TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { Size = 0 }):Play()
+    task.delay(0.25, function()
+        Main.Visible = false
+        Island.Visible = true
+        Island.AnchorPoint = Vector2.new(0.5, 0.5)
+        Island.Position = Main.Position
+        Island.Size = Main.Size
+        islandCorner.CornerRadius = UDim.new(0, 22)
+        islandStroke.Thickness = 2.5
+        IslandInner.GroupTransparency = 1
+        local tw = TweenService:Create(Island,
+            TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+            {
+                AnchorPoint = Vector2.new(0.5, 0),
+                Position = UDim2.new(0.5, 0, 0, 14),
+                Size = UDim2.fromOffset(IslandW, IslandH),
+            })
+        tw:Play()
+        TweenService:Create(islandCorner,
+            TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+            { CornerRadius = UDim.new(0, IslandH / 2) }):Play()
+        TweenService:Create(islandStroke,
+            TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+            { Thickness = 1.5 }):Play()
+        tw.Completed:Connect(function()
+            if expanded then return end
+            TweenService:Create(IslandInner,
+                TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                { GroupTransparency = 0 }):Play()
+            BlurFX.Enabled = false
+            morphing = false
+        end)
+    end)
+end
+
+-- ==================== 点击灵动岛 ====================
+local islandTouch, islandStart = nil, nil
+local islandMoved = false
+
+Island.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        if islandTouch then return end
+        islandTouch = input
+        islandStart = input.Position
+        islandMoved = false
+    end
+end)
+
+connect(UIS.InputChanged, function(input)
+    if input ~= islandTouch then return end
+    if input.UserInputType == Enum.UserInputType.Touch then
+        if (input.Position - islandStart).Magnitude > 10 then islandMoved = true end
+    elseif input.UserInputType == Enum.UserInputType.MouseMovement then
+        local cur = UIS:GetMouseLocation()
+        if (Vector2.new(cur.X, cur.Y) - islandStart).Magnitude > 10 then
+            islandMoved = true
+        end
+    end
+end)
+
+local function finishIslandTap(input)
+    if input ~= islandTouch then return end
+    local wasMoved = islandMoved
+    islandTouch = nil
+    islandStart = nil
+    islandMoved = false
+    if not wasMoved then
+        if expanded then closeMain() else openMain() end
+    end
+end
+connect(UIS.TouchEnded, finishIslandTap)
+connect(UIS.InputEnded, function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        finishIslandTap(input)
+    end
+end)
+
+UIS.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        if expanded then closeMain() else openMain() end
+    end
+end)
 -- >>>>>>>>>> 第 10 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 11 段开始 <<<<<<<<<<
--- 悬浮球：纯正方形 + 一条蓝线，无特效
-local FloatGui = Instance.new("ScreenGui")
-FloatGui.Name = "SonicFloat"
-FloatGui.ResetOnSpawn = false
-FloatGui.IgnoreGuiInset = true
-FloatGui.Parent = CoreGui
-
-local FloatBtn = Instance.new("TextButton")
-FloatBtn.Size = UDim2.fromOffset(0, 0)
-FloatBtn.Position = UDim2.new(1, -80, 0.5, 0)
-FloatBtn.BackgroundTransparency = 1
-FloatBtn.Text = ""
-FloatBtn.AutoButtonColor = false
-FloatBtn.Visible = false
-FloatBtn.ClipsDescendants = false
-FloatBtn.Parent = FloatGui
-
-local FloatCorner = Instance.new("UICorner")
-FloatCorner.CornerRadius = UDim.new(0, 9)
-FloatCorner.Parent = FloatBtn
-
-local FlatImg = Instance.new("ImageLabel")
-FlatImg.Size = UDim2.fromScale(1, 1)
-FlatImg.BackgroundTransparency = 1
-FlatImg.ScaleType = Enum.ScaleType.Crop
-FlatImg.ZIndex = 1
-FlatImg.Parent = FloatBtn
-local FlatC = Instance.new("UICorner")
-FlatC.CornerRadius = UDim.new(0, 9)
-FlatC.Parent = FlatImg
-L(FlatImg, IMG_FLOAT, "sonic_float_new")
-
-local BlueLine = Instance.new("UIStroke")
-BlueLine.Color = Color3.fromRGB(90, 165, 255)
-BlueLine.Thickness = 2
-BlueLine.Transparency = 0.05
-BlueLine.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-BlueLine.Parent = FloatBtn
--- >>>>>>>>>> 第 11 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 12 段开始 <<<<<<<<<<
--- 最小化 / 还原 / 关闭
-local animLock = false
-
-local function ClampBall(x, y)
-    local vp = Camera and Camera.ViewportSize or Vector2.new(1920, 1080)
-    x = math.clamp(x, 8, vp.X - FLOAT_SIZE - 8)
-    y = math.clamp(y, TOP_H + 8, vp.Y - FLOAT_SIZE - STATUS_H - 8)
-    return x, y
-end
-
-local function MinimizeToBall()
-    if animLock then
-        return
-    end
-    animLock = true
-    TweenService:Create(WinScale, TweenInfo.new(0.2, Enum.EasingStyle.Quad), { Scale = 0 }):Play()
-    TweenService:Create(MainFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
-        Position = UDim2.fromOffset(
-            FloatBtn.AbsolutePosition.X + FloatBtn.AbsoluteSize.X / 2,
-            FloatBtn.AbsolutePosition.Y + FloatBtn.AbsoluteSize.Y / 2
-        ),
-    }):Play()
-    task.wait(0.2)
-    MainFrame.Visible = false
-    MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-    FloatBtn.Visible = true
-    local bx, by = ClampBall(
-        MainFrame.AbsolutePosition.X + MainFrame.AbsoluteSize.X / 2 - FLOAT_SIZE / 2,
-        MainFrame.AbsolutePosition.Y + MainFrame.AbsoluteSize.Y / 2 - FLOAT_SIZE / 2
-    )
-    FloatBtn.Position = UDim2.new(0, bx, 0, by)
-    FloatBtn.Size = UDim2.fromOffset(0, 0)
-    TweenService:Create(FloatBtn, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Size = UDim2.fromOffset(FLOAT_SIZE, FLOAT_SIZE),
-    }):Play()
-    task.wait(0.3)
-    animLock = false
-end
-
-local function RestoreFromBall()
-    if animLock then
-        return
-    end
-    animLock = true
-    MainFrame.Position = UDim2.fromOffset(
-        FloatBtn.AbsolutePosition.X + FloatBtn.AbsoluteSize.X / 2,
-        FloatBtn.AbsolutePosition.Y + FloatBtn.AbsoluteSize.Y / 2
-    )
-    FloatBtn.Visible = false
-    MainFrame.Visible = true
-    WinScale.Scale = 0
-    TweenService:Create(MainFrame, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Position = UDim2.new(0.5, 0, 0.5, 0),
-    }):Play()
-    TweenService:Create(WinScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Scale = 1,
-    }):Play()
-    task.wait(0.28)
-    animLock = false
-end
-
-MinBtn.MouseButton1Up:Connect(function()
-    MinimizeToBall()
-end)
-
-CloseBtn.MouseButton1Up:Connect(function()
-    MainGui:Destroy()
-    FloatGui:Destroy()
-end)
--- >>>>>>>>>> 第 12 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 13 段开始 <<<<<<<<<<
--- 主面板拖拽 + 悬浮球拖拽（点击不误触）
-local dragging = false
-local dragStartVec = nil
-local startPosVec = nil
-local pendingVec = nil
-local mActive = false
-
-TopBar.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-        mActive = true
-        dragging = false
-        pendingVec = nil
-        dragStartVec = Vector2.new(input.Position.X, input.Position.Y)
-        startPosVec = Vector2.new(MainFrame.Position.X.Offset, MainFrame.Position.Y.Offset)
-    end
-end)
-
-TopBar.InputChanged:Connect(function(input)
-    if mActive and (input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch) then
-        pendingVec = Vector2.new(input.Position.X, input.Position.Y)
-    end
-end)
-
-RunService.RenderStepped:Connect(function()
-    if not mActive or not dragStartVec then
-        return
-    end
-    local cur = pendingVec or UserInputService:GetMouseLocation()
-    local dx = cur.X - dragStartVec.X
-    local dy = cur.Y - dragStartVec.Y
-    if not dragging then
-        if math.abs(dx) > 3 or math.abs(dy) > 3 then
-            dragging = true
-        else
-            return
+-- ==================== 状态表 ====================
+local Flags = setmetatable({}, {
+    __index = function(_, k)
+        local low = string.lower(tostring(k))
+        if low:find("maxdistance") or low:find("distance") or low:find("range")
+            or low:find("radius") or low:find("speed") or low:find("strength") then
+            return 0
         end
-    end
-    MainFrame.Position = UDim2.new(0, startPosVec.X + dx, 0, startPosVec.Y + dy)
-end)
+        return false
+    end,
+})
 
-local fDownVec = nil
-local fStartB, fStartD = 0, 0
-local fPending = nil
-local fMoved = false
-local fActive = false
-local fDownTime = 0
-local CLICK_SLOP = 14
-local CLICK_TIME = 0.5
-
-FloatBtn.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-        fActive = true
-        fMoved = false
-        fPending = nil
-        fDownTime = tick()
-        fDownVec = Vector2.new(input.Position.X, input.Position.Y)
-        fStartB = FloatBtn.Position.X.Offset
-        fStartD = FloatBtn.Position.Y.Offset
-    end
-end)
-
-FloatBtn.InputChanged:Connect(function(input)
-    if fActive and (input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch) then
-        fPending = Vector2.new(input.Position.X, input.Position.Y)
-    end
-end)
-
-RunService.RenderStepped:Connect(function()
-    if not fActive or not fDownVec then
-        return
-    end
-    local cur = fPending or UserInputService:GetLocation()
-    if not cur then
-        cur = UserInputService:GetMouseLocation()
-    end
-    local dx = cur.X - fDownVec.X
-    local dy = cur.Y - fDownVec.Y
-    if not fMoved then
-        if math.abs(dx) > CLICK_SLOP or math.abs(dy) > CLICK_SLOP then
-            fMoved = true
-        else
-            return
-        end
-    end
-    local nx, ny = ClampBall(fStartB + dx, fStartD + dy)
-    FloatBtn.Position = UDim2.new(0, nx, 0, ny)
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType ~= Enum.UserInputType.MouseButton1
-        and input.UserInputType ~= Enum.UserInputType.Touch then
-        return
-    end
-    if not fActive then
-        return
-    end
-    fActive = false
-    local held = tick() - fDownTime
-    if (not fMoved) and held < CLICK_TIME then
-        RestoreFromBall()
-    end
-    fDownVec = nil
-    fPending = nil
-end)
--- >>>>>>>>>> 第 13 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 14 段开始 <<<<<<<<<<
--- 提示浮层 + 确认弹窗
-local ToastGui = Instance.new("ScreenGui")
-ToastGui.Name = "SonicToast"
-ToastGui.IgnoreGuiInset = true
-ToastGui.ResetOnSpawn = false
-ToastGui.DisplayOrder = 9000
-ToastGui.Parent = CoreGui
-
-local ToastHolder = Instance.new("Frame")
-ToastHolder.AnchorPoint = Vector2.new(0.5, 0)
-ToastHolder.Position = UDim2.new(0.5, 0, 0, 72)
-ToastHolder.Size = UDim2.fromOffset(280, 30)
-ToastHolder.BackgroundTransparency = 1
-ToastHolder.Parent = ToastGui
-
-local toastList = Instance.new("UIListLayout")
-toastList.HorizontalAlignment = Enum.HorizontalAlignment.Center
-toastList.Padding = UDim.new(0, 5)
-toastList.SortOrder = Enum.SortOrder.LayoutOrder
-toastList.Parent = ToastHolder
-
-local function Toast(text, dur)
-    local t = Instance.new("Frame")
-    t.Size = UDim2.fromOffset(280, 28)
-    t.BackgroundColor3 = Color3.fromRGB(24, 30, 45)
-    t.BackgroundTransparency = 1
-    t.BorderSizePixel = 0
-    t.ClipsDescendants = true
-    t.Parent = ToastHolder
-    local tc = Instance.new("UICorner")
-    tc.CornerRadius = UDim.new(0, 7)
-    tc.Parent = t
-    local ts = Instance.new("UIStroke")
-    ts.Color = Theme.Accent
-    ts.Thickness = 1
-    ts.Transparency = 1
-    ts.Parent = t
-
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -16, 1, 0)
-    lbl.Position = UDim2.fromOffset(10, 0)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = text
-    lbl.TextColor3 = Color3.fromRGB(235, 242, 255)
-    lbl.Font = Enum.Font.GothamBold
-    lbl.TextSize = 9
-    lbl.TextScaled = false
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.Parent = t
-
-    TweenService:Create(t, TweenInfo.new(0.2), { BackgroundTransparency = 0.15 }):Play()
-    TweenService:Create(lbl, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
-    TweenService:Create(ts, TweenInfo.new(0.2), { Transparency = 0.3 }):Play()
-
-    task.delay(dur or 2.5, function()
-        pcall(function()
-            TweenService:Create(t, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
-            TweenService:Create(lbl, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
-            task.wait(0.25)
-            t:Destroy()
-        end)
-    end)
-end
-
-local ModalGui = Instance.new("ScreenGui")
-ModalGui.Name = "SonicModal"
-ModalGui.IgnoreGuiInset = true
-ModalGui.ResetOnSpawn = false
-ModalGui.DisplayOrder = 9500
-ModalGui.Enabled = false
-ModalGui.Parent = CoreGui
-
-local Mask = Instance.new("Frame")
-Mask.Size = UDim2.fromScale(1, 1)
-Mask.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-Mask.BackgroundTransparency = 0.5
-Mask.BorderSizePixel = 0
-Mask.Parent = ModalGui
-
-local Dialog = Instance.new("Frame")
-Dialog.AnchorPoint = Vector2.new(0.5, 0.5)
-Dialog.Position = UDim2.new(0.5, 0, 0.5, 0)
-Dialog.Size = UDim2.fromOffset(250, 122)
-Dialog.BackgroundColor3 = Color3.fromRGB(24, 30, 45)
-Dialog.BackgroundTransparency = 0.1
-Dialog.BorderSizePixel = 0
-Dialog.ClipsDescendants = true
-Dialog.Parent = Mask
-local DC = Instance.new("UICorner")
-DC.CornerRadius = UDim.new(0, 12)
-DC.Parent = Dialog
-local DS = Instance.new("UIStroke")
-DS.Color = Theme.Accent
-DS.Thickness = 1.5
-DS.Transparency = 0.25
-DS.Parent = Dialog
-
-local DYes = Instance.new("TextButton")
-DYes.Size = UDim2.fromOffset(96, 24)
-DYes.Position = UDim2.fromOffset(16, 84)
-DYes.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-DYes.BackgroundTransparency = 0.7
-DYes.Text = "确认"
-DYes.TextColor3 = Theme.TextMain
-DYes.Font = Enum.Font.GothamBold
-DYes.TextSize = 9
-DYes.TextScaled = false
-DYes.AutoButtonColor = false
-DYes.Parent = Dialog
-local DYC = Instance.new("UICorner")
-DYC.CornerRadius = UDim.new(0, 7)
-DYC.Parent = DYes
-
-local DNo = Instance.new("TextButton")
-DNo.Size = UDim2.fromOffset(96, 24)
-DNo.Position = UDim2.fromOffset(136, 84)
-DNo.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-DNo.BackgroundTransparency = 0.7
-DNo.Text = "取消"
-DNo.TextColor3 = Theme.TextMain
-DNo.Font = Enum.Font.GothamBold
-DNo.TextSize = 9
-DNo.TextScaled = false
-DNo.AutoButtonColor = false
-DNo.Parent = Dialog
-local DNC = Instance.new("UICorner")
-DNC.CornerRadius = UDim.new(0, 7)
-DNC.Parent = DNo
-
-local function Confirm(title, text, onYes)
-    ModalGui.Enabled = true
-    DYes.MouseButton1Up:Connect(function()
-        ModalGui.Enabled = false
-        pcall(onYes)
-    end)
-    DNo.MouseButton1Up:Connect(function()
-        ModalGui.Enabled = false
-    end)
-end
--- >>>>>>>>>> 第 14 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 15 段开始 <<<<<<<<<<
--- 【功能核心】ESP / 光环 / 宝箱 / 子弹追踪
 local Funcs = {}
-
 local ATTACK_PLACE = 124143542106350
 
 local function Remote(path, name)
     local ok, obj = pcall(function()
-        local cur = ReplicatedStorage
+        local cur = game:GetService("ReplicatedStorage")
         for _, seg in ipairs(path) do
             cur = cur:WaitForChild(seg, 3)
-            if not cur then
-                return nil
-            end
+            if not cur then return nil end
         end
         return cur:FindFirstChild(name, 3)
     end)
-    if ok then
-        return obj
-    end
+    if ok then return obj end
     return nil
 end
 
-local function GetCharModel()
-    local ok, folder = pcall(function()
-        return workspace:WaitForChild("Character", 3)
-    end)
-    if ok and folder then
-        return folder
-    end
-    return workspace
-end
-
 local function IsTeammate(plr)
-    if not plr or plr == LocalPlayer then
-        return false
-    end
+    if not plr or plr == LP then return false end
     if Flags.ESPTeamCheck then
-        if plr.Team and LocalPlayer.Team and plr.Team == LocalPlayer.Team and not plr.Neutral then
+        if plr.Team and LP.Team and plr.Team == LP.Team and not plr.Neutral then
             return true
         end
     end
     return false
 end
 
+-- ==================== ESP ====================
 local ESPDrawings = {}
-local NPCDrawings = {}
-
 local function NewBox(color)
     local o = Drawing.new("Square")
     o.Visible = false
@@ -1490,7 +1631,6 @@ local function NewBox(color)
     o.Filled = false
     return o
 end
-
 local function NewText(color, size)
     local o = Drawing.new("Text")
     o.Visible = false
@@ -1501,22 +1641,19 @@ local function NewText(color, size)
     o.OutlineColor = Color3.new(0, 0, 0)
     return o
 end
-
 local function EnsureESP(plr)
-    if ESPDrawings[plr] then
-        return
-    end
-    local skeleton = {}
+    if ESPDrawings[plr] then return end
+    local sk = {}
     for i = 1, 15 do
         local line = Drawing.new("Line")
         line.Visible = false
         line.Color = Color3.fromRGB(0, 255, 255)
         line.Thickness = 2
-        skeleton[i] = line
+        sk[i] = line
     end
     ESPDrawings[plr] = {
         box = NewBox(Color3.fromRGB(255, 255, 255)),
-        skeleton = skeleton,
+        skeleton = sk,
         healthBar = NewBox(Color3.fromRGB(0, 255, 0)),
         healthBg = NewBox(Color3.new(0, 0, 0)),
         healthText = NewText(Color3.fromRGB(255, 255, 255), 14),
@@ -1524,149 +1661,118 @@ local function EnsureESP(plr)
         nameText = NewText(Color3.fromRGB(120, 200, 255), 13),
     }
 end
-
 local function RemoveESP(plr)
     local d = ESPDrawings[plr]
-    if not d then
-        return
-    end
+    if not d then return end
     for _, v in pairs(d) do
         pcall(function() v:Remove() end)
     end
     ESPDrawings[plr] = nil
 end
-
 Funcs.ClearESP = function()
-    for plr, _ in pairs(ESPDrawings) do
+    for plr in pairs(ESPDrawings) do
         RemoveESP(plr)
     end
-    for _, d in pairs(NPCDrawings) do
-        for _, v in pairs(d) do
-            pcall(function() v:Remove() end)
-        end
-    end
-    NPCDrawings = {}
-end
--- >>>>>>>>>> 第 15 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 16 段开始 <<<<<<<<<<
--- ESP 主循环
-local function WorldToScreen(point)
-    if not Camera then
-        return Vector2.new(0, 0), false, 0
-    end
-    local vec, onScreen = Camera:WorldToViewportPoint(point)
-    return Vector2.new(vec.X, vec.Y), onScreen, vec.Z
 end
 
-local function DrawOne(data, char, myRoot)
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    local root = char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart
-    local head = char:FindFirstChild("Head")
-    if not hum or not root or hum.Health <= 0 then
-        return
-    end
-    local maxD = Flags.ESPMaxDistance
-    if type(maxD) ~= "number" or maxD <= 0 then
-        maxD = 1000
-    end
-    local dist = (root.Position - myRoot.Position).Magnitude
-    if dist > maxD then
-        return
-    end
-    local top, onScreen = WorldToScreen(head.Position + Vector3.new(0, 0.4, 0))
-    local bot = select(2, WorldToScreen(root.Position))
-    if not onScreen then
-        return
-    end
-    local h = math.max(math.abs(top.Y - bot.Y), 8)
-    local w = h * 0.55
-
-    if Flags.ESPBox then
-        data.box.Visible = true
-        data.box.Position = Vector2.new(top.X - w / 2, top.Y)
-        data.box.Size = Vector2.new(w, h)
-    else
-        data.box.Visible = false
-    end
-
-    if Flags.ESPHealth then
-        local pct = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-        data.healthBg.Visible = true
-        data.healthBg.Position = Vector2.new(top.X - w / 2 - 6, top.Y)
-        data.healthBg.Size = Vector2.new(3, h)
-        data.healthBar.Visible = true
-        data.healthBar.Position = Vector2.new(top.X - w / 2 - 6, top.Y + h * (1 - pct))
-        data.healthBar.Size = Vector2.new(3, h * pct)
-        data.healthBar.Color = Color3.fromRGB(math.floor(255 * (1 - pct)), math.floor(255 * pct), 0)
-        data.healthText.Visible = true
-        data.healthText.Position = Vector2.new(top.X + w / 2 + 4, top.Y)
-        data.healthText.Text = tostring(math.floor(hum.Health))
-    else
-        data.healthBg.Visible = false
-        data.healthBar.Visible = false
-        data.healthText.Visible = false
-    end
-
-    if Flags.ESPDistance then
-        data.distText.Visible = true
-        data.distText.Position = Vector2.new(top.X - 30, bot.Y + 2)
-        data.distText.Text = tostring(math.floor(dist)) .. "m"
-    else
-        data.distText.Visible = false
-    end
-end
-
-RunService.RenderStepped:Connect(function()
+local Camera = workspace.CurrentCamera
+connect(RunService.RenderStepped, function()
     Camera = workspace.CurrentCamera or Camera
     if not Flags.ESP then
         Funcs.ClearESP()
         return
     end
-    local myChar = LocalPlayer.Character
+    local myChar = LP.Character
     local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-    if not myRoot then
-        return
-    end
+    if not myRoot or not Camera then return end
+    local maxD = Flags.ESPMaxDistance
+    if type(maxD) ~= "number" or maxD <= 0 then maxD = 1000 end
     for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= LocalPlayer and plr.Character then
+        if plr ~= LP and plr.Character then
             if IsTeammate(plr) then
                 RemoveESP(plr)
             else
                 EnsureESP(plr)
-                DrawOne(ESPDrawings[plr], plr.Character, myRoot)
+                local char = plr.Character
+                local hum = char:FindFirstChildOfClass("Humanoid")
+                local root = char:FindFirstChild("HumanoidRootPart")
+                local head = char:FindFirstChild("Head")
+                local d = ESPDrawings[plr]
+                if hum and root and head and d then
+                    local dist = (root.Position - myRoot.Position).Magnitude
+                    local top, onScreen = Camera:WorldToViewportPoint(
+                        head.Position + Vector3.new(0, 0.4, 0))
+                    local bot = select(2, Camera:WorldToViewportPoint(root.Position))
+                    if onScreen and dist <= maxD and hum.Health > 0 then
+                        local hh = math.max(math.abs(top.Y - bot.Y), 8)
+                        local ww = hh * 0.55
+                        d.box.Visible = Flags.ESPBox and true or false
+                        if Flags.ESPBox then
+                            d.box.Position = Vector2.new(top.X - ww / 2, top.Y)
+                            d.box.Size = Vector2.new(ww, hh)
+                        end
+                        if Flags.ESPHealth then
+                            local pct = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+                            d.healthBg.Visible = true
+                            d.healthBg.Position = Vector2.new(top.X - ww / 2 - 6, top.Y)
+                            d.healthBg.Size = Vector2.new(3, hh)
+                            d.healthBar.Visible = true
+                            d.healthBar.Position = Vector2.new(
+                                top.X - ww / 2 - 6, top.Y + hh * (1 - pct))
+                            d.healthBar.Size = Vector2.new(3, hh * pct)
+                            d.healthBar.Color = Color3.fromRGB(
+                                math.floor(255 * (1 - pct)), math.floor(255 * pct), 0)
+                            d.healthText.Visible = true
+                            d.healthText.Position = Vector2.new(top.X + ww / 2 + 4, top.Y)
+                            d.healthText.Text = tostring(math.floor(hum.Health))
+                        else
+                            d.healthBg.Visible = false
+                            d.healthBar.Visible = false
+                            d.healthText.Visible = false
+                        end
+                        if Flags.ESPDistance then
+                            d.distText.Visible = true
+                            d.distText.Position = Vector2.new(top.X - 30, bot.Y + 2)
+                            d.distText.Text = tostring(math.floor(dist)) .. "m"
+                        else
+                            d.distText.Visible = false
+                        end
+                    else
+                        d.box.Visible = false
+                        d.healthBg.Visible = false
+                        d.healthBar.Visible = false
+                        d.healthText.Visible = false
+                        d.distText.Visible = false
+                    end
+                end
             end
         end
     end
 end)
--- >>>>>>>>>> 第 16 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 17 段开始 <<<<<<<<<<
--- AutoAttack / WeaponHit / AntiAfk / setfpscap
-local attackConn = nil
-local chestConn = nil
-local afkConn = nil
+
+-- ==================== AutoAttack ====================
+local attackConn, chestConn, afkConn = nil, nil, nil
 
 Funcs.Attack = function(enabled)
     if attackConn then
         attackConn:Disconnect()
         attackConn = nil
     end
-    if not enabled then
-        return
-    end
+    if not enabled then return end
     if game.PlaceId ~= ATTACK_PLACE then
-        Toast("仅在该地图生效")
+        showToast("仅在该地图生效")
         return
     end
-    local ns = ReplicatedStorage:FindFirstChild("WeaponsSystem")
-        and ReplicatedStorage.WeaponsSystem:FindFirstChild("Network")
+    local RS = game:GetService("ReplicatedStorage")
+    local ns = RS:FindFirstChild("WeaponsSystem")
+        and RS.WeaponsSystem:FindFirstChild("Network")
     if not ns then
-        Toast("未找到 WeaponsSystem.Network")
+        showToast("未找到 WeaponsSystem.Network")
         return
     end
     local WeaponFired = ns:FindFirstChild("WeaponFired")
-    local WeaponHit = ns:FindFirstChild("WeaponHit")
+    local WeaponHitR = ns:FindFirstChild("WeaponHit")
     local charFolder = workspace:FindFirstChild("Character") or workspace
-
     attackConn = RunService.Heartbeat:Connect(function()
         if not Flags.AutoAttack then
             if attackConn then
@@ -1676,14 +1782,10 @@ Funcs.Attack = function(enabled)
             return
         end
         task.wait(0.3)
-        local myChar = LocalPlayer.Character
-        if not myChar then
-            return
-        end
+        local myChar = LP.Character
+        if not myChar then return end
         local weapon = myChar:FindFirstChildOfClass("Tool")
-        if not weapon then
-            return
-        end
+        if not weapon then return end
         local isMelee = not weapon:FindFirstChild("AmmoCapacity", true)
         for _, obj in ipairs(charFolder:GetChildren()) do
             if obj:IsA("Model") and obj ~= myChar then
@@ -1700,19 +1802,14 @@ Funcs.Attack = function(enabled)
                                     position = head.Position,
                                 })
                             end)
-                        elseif not isMelee and WeaponHit then
+                        elseif not isMelee and WeaponHitR then
                             pcall(function()
-                                WeaponHit:FireServer(weapon, {
-                                    p = head.Position,
-                                    pid = 1,
-                                    part = head,
-                                    d = 1,
-                                    maxDist = math.huge,
-                                    h = hum,
-                                m = Enum.Material.Snow,
+                                WeaponHitR:FireServer(weapon, {
+                                    p = head.Position, pid = 1, part = head,
+                                    d = 1, maxDist = math.huge, h = hum,
+                                    m = Enum.Material.Snow,
                                     n = Vector3.new(1, 0, 0),
-                                    t = tick() % 1,
-                                    sid = math.random(1, 10),
+                                    t = tick() % 1, sid = math.random(1, 10),
                                 })
                             end)
                         end
@@ -1723,22 +1820,21 @@ Funcs.Attack = function(enabled)
     end)
 end
 
+-- ==================== 宝箱 ====================
 Funcs.Chest = function(enabled)
     if chestConn then
         chestConn:Disconnect()
         chestConn = nil
     end
-    if not enabled then
-        return
-    end
+    if not enabled then return end
     if game.PlaceId ~= ATTACK_PLACE then
-        Toast("仅在该地图生效")
+        showToast("仅在该地图生效")
         return
     end
     local purchaseRemote = Remote({ "Remotes" }, "PurchaseChestKeyFunction")
     local openRemote = Remote({ "Remotes" }, "OpenChestFunction")
     if not purchaseRemote or not openRemote then
-        Toast("未找到宝箱远端")
+        showToast("未找到宝箱远端")
         return
     end
     local lastTime = 0
@@ -1761,75 +1857,59 @@ Funcs.Chest = function(enabled)
     end)
 end
 
+-- ==================== 防挂 ====================
 Funcs.AntiAfk = function(enabled)
     if afkConn then
         afkConn:Disconnect()
         afkConn = nil
     end
-    if not enabled then
-        return
-    end
-    afkConn = LocalPlayer.Idled:Connect(function()
-        if not Flags.AntiAfk then
-            return
-        end
+    if not enabled then return end
+    local VirtualUser = cloneref and cloneref(game:GetService("VirtualUser"))
+        or game:GetService("VirtualUser")
+    afkConn = LP.Idled:Connect(function()
+        if not Flags.AntiAfk then return end
         pcall(function()
-            VirtualUser:Button2Down(Vector2.new(0, 0), Camera.CFrame)
+            VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
             task.wait(1)
-            VirtualUser:Button2Up(Vector2.new(0, 0), Camera.CFrame)
+            VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
         end)
     end)
 end
 
-Funcs.UnlockFps = function()
-    if setfpscap then
-        pcall(function() setfpscap(240) end)
-        Toast("FPS 已解锁至 240")
-    else
-        Toast("执行器不支持 setfpscap")
-    end
-end
--- >>>>>>>>>> 第 17 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 18 段开始 <<<<<<<<<<
--- 子弹追踪：Raycast 命中改写
-local BulletHook = { enable = false, enablenpc = false, teamcheck = false, friendcheck = false }
-local oldNamecall
-local hookOk, hookErr = pcall(function()
+-- ==================== 子弹追踪 ====================
+local BulletHook = {
+    enable = false, enablenpc = false,
+    teamcheck = false, friendcheck = false,
+}
+pcall(function()
+    local oldNamecall
     oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
         local method = getnamecallmethod()
-        if (BulletHook.enable or BulletHook.enablenpc) and method == "Raycast"
-            and not checkcaller() then
+        if (BulletHook.enable or BulletHook.enablenpc)
+            and method == "Raycast" and not checkcaller() then
             local args = { ... }
-            local origin = args[1] or (Camera and Camera.CFrame.Position) or Vector3.new(0, 0, 0)
-            local myChar = LocalPlayer.Character
+            local origin = args[1]
+                or (workspace.CurrentCamera
+                    and workspace.CurrentCamera.CFrame.Position)
+                or Vector3.new(0, 0, 0)
+            local myChar = LP.Character
             local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
             if myRoot then
-                local targetHead = nil
-                local best = math.huge
+                local targetHead, best = nil, math.huge
                 local pool = BulletHook.enablenpc
-                    and GetCharModel():GetChildren()
+                    and (workspace:FindFirstChild("Character") or workspace):GetChildren()
                     or Players:GetPlayers()
                 for _, ent in ipairs(pool) do
                     local char = ent:IsA("Player") and ent.Character or ent
                     if char and char ~= myChar then
-                        local owner = ent:IsA("Player") and ent or Players:GetPlayerFromCharacter(char)
-                        local skip = false
-                        if BulletHook.teamcheck and owner and owner.Team == LocalPlayer.Team
-                            and not owner.Neutral then
-                            skip = true
-                        end
-                        if BulletHook.friendcheck and owner
-                            and LocalPlayer:IsFriendsWith(owner.UserId) then
-                            skip = true
-                        end
                         local hum = char:FindFirstChildOfClass("Humanoid")
                         local root = char:FindFirstChild("HumanoidRootPart")
                         local head = char:FindFirstChild("Head")
                         local ff = char:FindFirstChild("ForceField")
-                        if not skip and hum and root and head and not ff and hum.Health > 0 then
-                            local d = (root.Position - myRoot.Position).Magnitude
-                            if d < best then
-                                best = d
+                        if hum and root and head and not ff and hum.Health > 0 then
+                            local dd = (root.Position - myRoot.Position).Magnitude
+                            if dd < best then
+                                best = dd
                                 targetHead = head
                             end
                         end
@@ -1839,7 +1919,7 @@ local hookOk, hookErr = pcall(function()
                     return {
                         Instance = targetHead,
                         Position = targetHead.Position,
-                    Normal = (origin - targetHead.Position).Unit,
+                        Normal = (origin - targetHead.Position).Unit,
                         Material = Enum.Material.Plastic,
                         Distance = (targetHead.Position - origin).Magnitude,
                     }
@@ -1849,233 +1929,13 @@ local hookOk, hookErr = pcall(function()
         return oldNamecall(self, ...)
     end))
 end)
-if not hookOk then
-    warn("[S O N I C] 子弹追踪不可用: " .. tostring(hookErr))
-end
--- >>>>>>>>>> 第 18 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 19 段开始 <<<<<<<<<<
--- 填充「主功能」
-local P1 = Scrollers[1]
-local g1 = UI.Collapse(P1, "反击功能", 1)
-local g2 = UI.Collapse(P1, "WeaponHit", 2)
 
-UI.Toggle(g1, "AutoAttack", 1, false, function(v)
-    Flags.AutoAttack = v
-    Funcs.Attack(v)
-end)
-UI.Toggle(g1, "enable", 2, false, function(v)
-    BulletHook.enable = v
-end)
-UI.Toggle(g1, "enablenpc", 3, false, function(v)
-    BulletHook.enablenpc = v
-end)
-UI.Toggle(g1("teamcheck", 4), "teamcheck", 1, false, function(v)
-    BulletHook.teamcheck = v
-    Flags.ESPTeamCheck = v
-end)
-UI.Toggle(g1("friendcheck", 5), "friendcheck", 1, false, function(v)
-    BulletHook.friendcheck = v
-end)
+-- ==================== 收尾：直接出灵动岛 ====================
+Island.Visible = true
+Main.Visible = false
+TweenService:Create(IslandInner,
+    TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    { GroupTransparency = 0 }):Play()
 
-UI.Toggle(g2, "WeaponHit", 1, false, function(v)
-    Flags.WeaponHit = v
-    Funcs.Chest(v)
-end)
-UI.Label(g2, "无限金币/自动添加宝箱", 2)
-UI.Label(g2, "金币显示0但可一直花", 3)
-UI.Label(g2("OpenChest", 4), "仅狙击/喷子宝箱", 1)
-UI.Button(g2("OpenChest", 4), "PurchaseChestKey", 1, function()
-    local fn = Remote({ "Remotes" }, "PurchaseChestKeyFunction")
-    if fn then
-        pcall(function() fn:InvokeServer(1, 25000) end)
-        Toast("已发送")
-    else
-        Toast("未找到 PurchaseChestKeyFunction")
-    end
-end)
-UI.Button(g2("OpenChest", 4), "OpenChest", 2, function()
-    local fn = Remote({ "Remotes" }, "OpenChestFunction")
-    if fn then
-        pcall(function() fn:InvokeServer(1, false) end)
-        Toast("已发送")
-    else
-        Toast("未找到 OpenChestFunction")
-    end
-end)
--- >>>>>>>>>> 第 19 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 20 段开始 <<<<<<<<<<
--- 填充「更新日志/使用前提」
-local P2 = Scrollers[2]
-local c1 = UI.Collapse(P2, "使用说明", 1)
-local c2 = UI.Collapse(P2, "1.0", 2)
-local c3 = UI.Collapse(P2, "Server", 3)
-
-UI.Label(c1, "AutoAttack只能攻击视野内部分人", 1)
-UI.Label(c1, "宝箱退出后消失", 2)
-UI.Label(c1("行2", 2), "无限金币=显示0但可一直花", 1)
-UI.Label(c1("行2", 2), "仅狙击/喷子宝箱, 喷子需自购", 2)
-
-UI.Label(c2, "新增加无限手雷(并入WeaponHit)", 1)
-UI.Label(c2, "S O N I C: NFXa + RCC Hub-反击", 2)
-UI.Label(c2, "Author: 李佳 (yuh5710t)", 3)
-
-UI.Label(c3, "PlaceId: " .. tostring(game.PlaceId), 1)
-UI.Label(c3, "JobId: " .. tostring(game.JobId), 2)
-UI.Button(c3("行2", 2), "Copy JobId", 1, function()
-    if setclipboard then
-        pcall(function() setclipboard(game.JobId) end)
-        Toast("已复制")
-    else
-        Toast("不支持剪贴板")
-    end
-end)
-UI.Button(c3("行2", 2), "Copy PlaceId", 2, function()
-    if setclipboard then
-        pcall(function() setclipboard(tostring(game.PlaceId)) end)
-        Toast("已复制")
-    end
-end)
-UI.Button(c3, "Rejoin", 3, function()
-    Confirm("S O N I C", "重新加入服务器？", function()
-        pcall(function()
-            TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
-        end)
-    end)
-end)
--- >>>>>>>>>> 第 22 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 21 段开始 <<<<<<<<<<
--- 填充「通用/杂顶」：ESP 全套
-local P3 = Scrollers[3]
-local e1 = UI.Collapse(P3, "ESP", 1)
-local e2 = UI.Collapse(P3, "NPC", 2)
-local e3 = UI.Collapse(P3, "Highlight", 3)
-local e4 = UI.Collapse(P3, "Misc", 4)
-
-UI.Toggle(e1, "ESP_Enabled", 1, false, function(v)
-    Flags.ESP = v
-    if not v then
-        Funcs.ClearESP()
-    end
-end)
-UI.Toggle(e1, "ESP_Box", 2, false, function(v) Flags.ESPBox = v end)
-UI.Toggle(e1("行2", 2), "ESP_Skeleton", 1, false, function(v) Flags.ESPSkeleton = v end)
-UI.Toggle(e1("行2", 2), "ESP_Health", 2, false, function(v) Flags.ESPHealth = v end)
-UI.Toggle(e1("行3", 3), "ESP_Distance", 1, false, function(v) Flags.ESPDistance = v end)
-UI.Toggle(e1("行3", 3), "ESP_TeamCheck", 2, false, function(v) Flags.ESPTeamCheck = v end)
-UI.Slider(e1("行4", 4), "ESP_MaxDistance", 1, 100, 3000, 1000, function(v)
-    Flags.ESPMaxDistance = v
-end)
-
-UI.Toggle(e2, "ESP_NPC", 1, false, function(v) Flags.ESPNPC = v end)
-UI.Label(e2, "扫描 workspace 内 Humanoid 模型", 2)
-
-UI.Toggle(e3, "Add/Remove", 1, false, function(v)
-    Flags.Highlight = v
-    if not v then
-        for _, o in ipairs(workspace:GetDescendants()) do
-            if o:IsA("Highlight") and o.Name == "SonicHL" then
-                pcall(function() o:Destroy() end)
-            end
-        end
-    end
-end)
-UI.Label(e3, "ESPLibrary: Add / Clear / Remove", 2)
-
-UI.Toggle(e4, "AntiAfk", 1, false, function(v) Funcs.AntiAfk(v) end)
-UI.Button(e4, "Reset", 2, function()
-    local c = LocalPlayer.Character
-    if c then
-        pcall(function() c:BreakJoints() end)
-    end
-end)
-UI.Button(e4("行2", 2), "setfpscap", 1, function() Funcs.UnlockFps() end)
-UI.Slider(e4("行2", 2), "WalkSpeed", 2, 16, 200, 16, function(v)
-    local hum = LocalPlayer.Character
-        and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-    if hum then
-        pcall(function() hum.WalkSpeed = v end)
-    end
-end)
-UI.Slider(e4("行3", 3), "JumpPower", 1, 50, 200, 50, function(v)
-    local hum = LocalPlayer.Character
-        and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-    if hum then
-        pcall(function() hum.JumpPower = v end)
-    end
-end)
--- >>>>>>>>>> 第 21 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 22 段结束（收尾）
-local P4 = Scrollers[4]
-local s1 = UI.Collapse(P4, "菜单", 1)
-local s2 = UI.Collapse(P4, "环境", 2)
-local s3 = UI.Collapse(P4, "ThemeManager", 3)
-local s4 = UI.Collapse(P4, "About", 4)
-
-UI.Button(s1, "Unload", 1, function()
-    Funcs.ClearESP()
-    if attackConn then attackConn:Disconnect() end
-    if chestConn then chestConn:Disconnect() end
-    if afkConn then afkConn:Disconnect() end
-    MainGui:Destroy()
-    FloatGui:Destroy()
-    ToastGui:Destroy()
-    ModalGui:Destroy()
-end)
-UI.Label(s1, "MenuKeybind: RightShift", 2)
-UI.Toggle(s1("行2", 2), "界面动画", 1, true, function() end)
-UI.Toggle(s1("行2", 2), "显示署名", 2, true, function(v)
-    AuthorTag.Visible = v
-    CreditLbl.Visible = v
-end)
-
-UI.Toggle(s2, "FullBright", 1, false, function(v)
-    pcall(function()
-        Lighting.Brightness = v and 2 or 1
-        Lighting.ClockTime = v and 14 or 12
-        Lighting.FogEnd = v and 100000 or 1000
-        Lighting.GlobalShadows = not v
-    end)
-end)
-UI.Slider(s2, "BgTransparency", 2, 10, 95, 45, function(v)
-    BgOverlay.BackgroundTransparency = v / 100
-end)
-UI.Button(s2("行2", 2), "ResetPos", 1, function()
-    MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-    WinScale.Scale = 1
-    Toast("已复位")
-end)
-UI.Button(s2("行2", 2), "ResetSize", 2, function()
-    MainFrame.Size = UDim2.fromOffset(WIN_W, WIN_H)
-    Nav.Size = UDim2.new(NAV_W, 208)
-    Toast("已复位")
-end)
-
-for i, t in ipairs(Themes) do
-    UI.Button(s3, t.Name, i, function()
-        CurTheme = i
-        Theme.Accent = t.C1
-        Theme.Accent2 = t.C2
-        StrokeGrad.Color = ColorSequence.new(t.C1, t.C2)
-        NavBar.BackgroundColor3 = t.C1
-        BlueLine.Color = t.C1
-        Toast(t.Name)
-    end)
-end
-
-UI.Label(s4, "S O N I C | 纯原生手搓 UI", 1)
-UI.Label(s4, "Author: 李佳 (yuh5710t)", 2)
-UI.Label(s4, "NFXa + RCC Hub-反击", 3)
-
-UserInputService.InputBegan:Connect(function(input, gpe)
-    if gpe then
-        return
-    end
-    if input.KeyCode == Enum.KeyCode.RightShift then
-        MainGui.Enabled = not MainGui.Enabled
-    end
-end)
-
-SelectTab(1)
-task.wait(0.1)
-Toast("S O N I C 已就绪 | by 李佳", 3)
--- >>>>>>>>>> 第 22 段结束 <<<<<<<<<<
+showToast("DB UI 已就绪 | 点开关放按钮，点按钮即启动")
+-- >>>>>>>>>> 第 11 段结束 <<<<<<<<<<
