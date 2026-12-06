@@ -1,4 +1,4 @@
--- >>>>>>>>>> 第 01 段 / 共 17 段 —— 环境·配置·配色·主题 <<<<<<<<<<
+-- >>>>>>>>>> 第 01 段 / 共 17 段 —— 环境·配置·冷青配色·主题 <<<<<<<<<<
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 local Players      = game:GetService("Players")
@@ -51,32 +51,40 @@ local CFG = {
     PanelW = 520, PanelH = 368,
     IslandW = 226, IslandH = 38,
     SweepSpeed = 0.11, ParticleCount = 20, GlowPulse = 1.4,
+    Fancy   = false,     -- 华丽层（星尘/扫描线/扫光）默认关，避免糊屏
+    BannerH = 56,        -- 顶部图片横幅高度
+    NavW    = 136,       -- 左侧导航宽
+    StatusH = 34,        -- 底部状态条高
+    Pad     = 12,        -- 8px 栅格基准
 }
 local PHOTO_BG = "https://i.ibb.co/0jvDX1pH/Image-1796451963318-725.jpg"
 local PHOTO_AV = "https://i.ibb.co/W40XmMgR/Image-1796452018363-745.jpg"
 
 -- 深空玻璃 + 电光三色 + 香槟高光
+-- V3：冷青主色 + 雾紫辅色 + 深墨底。去掉荧光粉，避免"免费 UI 库"味。
 local C = {
-    panel  = Color3.fromRGB(255, 255, 255),
-    btn    = Color3.fromRGB(255, 255, 255),
-    text   = Color3.fromRGB(15, 15, 18),
-    light  = Color3.fromRGB(240, 247, 255),
-    dim    = Color3.fromRGB(120, 132, 152),
-    dark   = Color3.fromRGB(6, 10, 22),
-    void   = Color3.fromRGB(3, 6, 14),
-    card   = Color3.fromRGB(14, 24, 44),
-    card2  = Color3.fromRGB(21, 36, 62),
-    line   = Color3.fromRGB(58, 76, 106),
-    accent = Color3.fromRGB(56, 232, 255),
-    blue   = Color3.fromRGB(36, 132, 255),
-    mid    = Color3.fromRGB(96, 214, 255),
-    pink   = Color3.fromRGB(255, 92, 205),
-    violet = Color3.fromRGB(158, 108, 255),
-    gold   = Color3.fromRGB(255, 226, 170),
-    good   = Color3.fromRGB(96, 245, 180),
-    warn   = Color3.fromRGB(255, 205, 96),
-    bad    = Color3.fromRGB(255, 96, 120),
-    sub    = Color3.fromRGB(164, 182, 208),
+ panel  = Color3.fromRGB(255, 255, 255),
+ btn    = Color3.fromRGB(255, 255, 255),
+ text   = Color3.fromRGB(15, 15, 18),
+ light  = Color3.fromRGB(238, 246, 255),
+ dim    = Color3.fromRGB(104, 122, 150),
+ dark   = Color3.fromRGB(8, 14, 28),
+ void   = Color3.fromRGB(5, 10, 20),
+ card   = Color3.fromRGB(12, 22, 40),
+ card2  = Color3.fromRGB(20, 34, 56),
+ line   = Color3.fromRGB(38, 56, 82),
+ accent = Color3.fromRGB(124, 231, 255),   -- ice 主色
+ blue   = Color3.fromRGB(60, 134, 255),
+ mid    = Color3.fromRGB(124, 200, 255),
+ pink   = Color3.fromRGB(185, 140, 255),   -- 收敛为雾紫
+ violet = Color3.fromRGB(139, 108, 255),
+ gold   = Color3.fromRGB(255, 231, 184),
+ good   = Color3.fromRGB(108, 238, 186),
+ warn   = Color3.fromRGB(255, 208, 112),
+ bad    = Color3.fromRGB(255, 116, 132),
+ sub    = Color3.fromRGB(159, 178, 204),
+ ink    = Color3.fromRGB(8, 14, 28),
+ hair   = Color3.fromRGB(190, 214, 240),
 }
 
 local function resolveFont()
@@ -95,11 +103,11 @@ local function themeSeq(t)
     k = k * k * (3 - 2 * k)
     local a, b, c
     if seg == 0 then
-        a = C.blue:Lerp(C.mid, k); b = C.mid:Lerp(C.pink, k); c = C.pink:Lerp(C.violet, k)
+        a = C.accent:Lerp(C.mid, k); b = C.mid:Lerp(C.blue, k); c = C.blue:Lerp(C.violet, k)
     elseif seg == 1 then
-        a = C.mid:Lerp(C.pink, k); b = C.pink:Lerp(C.violet, k); c = C.violet:Lerp(C.blue, k)
+        a = C.mid:Lerp(C.blue, k); b = C.blue:Lerp(C.violet, k); c = C.violet:Lerp(C.accent, k)
     else
-        a = C.pink:Lerp(C.violet, k); b = C.violet:Lerp(C.blue, k); c = C.blue:Lerp(C.mid, k)
+        a = C.violet:Lerp(C.accent, k); b = C.accent:Lerp(C.mid, k); c = C.mid:Lerp(C.blue, k)
     end
     return ColorSequence.new({
         ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.33, b),
@@ -134,7 +142,7 @@ function APP.addMotion(fn)
     return fn
 end
 -- >>>>>>>>>> 第 01 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 02 段 / 共 17 段 —— 视觉工具库·玻璃·辉光·粒子·扫光 <<<<<<<<<<
+-- >>>>>>>>>> 第 02 段 / 共 17 段 —— 视觉工具库·玻璃·单一渐变·双层描边 <<<<<<<<<<
 local function corner(o, px)
     local c = Instance.new("UICorner")
     c.CornerRadius = UDim.new(0, px or 12)
@@ -155,9 +163,7 @@ local function softSeq()
         NumberSequenceKeypoint.new(0.5, 0.68),
         NumberSequenceKeypoint.new(1, 1) })
 end
-local function safeImage(obj, url)
-    pcall(function() obj.Image = url end)
-end
+
 
 -- 投影层：模拟悬浮阴影
 local function shadow(parent, w, h, x, y, z, r, alpha)
@@ -188,6 +194,7 @@ local function applyGlass(f, alpha, z)
     g.Rotation = 62
     g.Parent = f
     local edge = Instance.new("UIStroke")
+    edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     edge.Thickness = 1
     edge.Color = Color3.new(1, 1, 1)
     edge.Transparency = 0.72
@@ -198,7 +205,7 @@ local function applyGlass(f, alpha, z)
     hi.BackgroundColor3 = Color3.new(1, 1, 1)
     hi.BackgroundTransparency = 0.72
     hi.BorderSizePixel = 0
-    hi.ZIndex = (z or 6) + 1
+    hi.ZIndex = (z or 6)
     hi.Parent = f
     local hg = Instance.new("UIGradient")
     hg.Color = ColorSequence.new({
@@ -293,13 +300,38 @@ end
 
 -- 双层描边：外流动 + 内细亮
 local function doubleStroke(parent, outer)
+    -- 修：两个 UIStroke 都必须显式 Border，否则内层走 Contextual 会渲染异常
     local s = makeAnimatedStroke(parent, outer or 2.4)
+    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     local inner = Instance.new("UIStroke")
+    inner.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     inner.Thickness = 0.8
-    inner.Color = Color3.new(1, 1, 1)
-    inner.Transparency = 0.66
+    inner.Color = C.hair
+    inner.Transparency = 0.72
     inner.Parent = parent
     return s, inner
+end
+
+-- 外链 jpg 在 Roblox ImageLabel 里不会直接解码（需 rbxassetid://Decal）。
+-- 调用处一律保留不透明程序化渐变底：图片能显示是加分，不能显示也不花屏。
+local function safeImage(obj, url, alpha)
+    pcall(function()
+        obj.Image = url
+        obj.ImageTransparency = alpha or 0
+    end)
+end
+
+-- 单一渐变：杜绝同一 GuiObject 挂两个 UIGradient（V2 的 Veil 就踩了这个坑）
+local function oneGrad(parent, seq, rot, trans)
+    for _, d in ipairs(parent:GetChildren()) do
+        if d:IsA("UIGradient") then d:Destroy() end
+    end
+    local g = Instance.new("UIGradient")
+    g.Color = seq
+    g.Rotation = rot or 0
+    if trans then g.Transparency = trans end
+    g.Parent = parent
+    return g
 end
 
 local function UDM(x, y) return UDim2.fromOffset(x, y) end
@@ -367,7 +399,7 @@ Root.Active = false
 Root.Parent = Screen
 APP.Root = Root
 for _, d in ipairs(Screen:GetDescendants()) do fixText(d); hookButton(d) end
-Screen.DescendantAdded:Connect(function(d) fixText(d); hookButton(d) end)
+addConn(Screen.DescendantAdded, function(d) fixText(d); hookButton(d) end)
 
 local BlurFX = Instance.new("BlurEffect")
 BlurFX.Name = "DBPrimeBlur"
@@ -376,87 +408,85 @@ BlurFX.Enabled = false
 BlurFX.Parent = Lighting
 APP.BlurFX = BlurFX
 -- >>>>>>>>>> 第 03 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 04 段 / 共 17 段 —— Toast通知·全局动效主循环 <<<<<<<<<<
-local activeToast
+-- >>>>>>>>>> 第 04 段 / 共 17 段 —— 顶部Toast堆叠·全局动效主循环 <<<<<<<<<<
+local toastStack = {}
+local TOAST_MAX, TOAST_H = 3, 34
 function APP.toast(text)
     sfx("toast")
-    if activeToast then activeToast:Destroy() activeToast = nil end
     local wrap = Instance.new("Frame")
-    wrap.AnchorPoint = Vector2.new(1, 1)
-    wrap.Position = UDim2.new(1, 280, 1, -18)
-    wrap.Size = UDim2.fromOffset(260, 48)
+    wrap.AnchorPoint = Vector2.new(0.5, 0)
+    wrap.Position = UDim2.new(0.5, 0, 0, -60)
+    wrap.Size = UDim2.fromOffset(268, TOAST_H)
     wrap.BackgroundTransparency = 1
     wrap.BorderSizePixel = 0
     wrap.Active = false
     wrap.ZIndex = 400
     wrap.Parent = Root
-    local sh = shadow(wrap, 274, 58, 0, 12, 399, 16, 0.5)
     local f = Instance.new("Frame")
     f.Size = UDim2.fromScale(1, 1)
     f.BackgroundTransparency = 1
     f.BorderSizePixel = 0
     f.ZIndex = 401
     f.Parent = wrap
-    corner(f, 13)
-    applyGlass(f, 0.18, 401)
-    doubleStroke(f, 1.5)
+    corner(f, 10)
+    applyGlass(f, 0.16, 401)
+    doubleStroke(f, 1.2)
     local bar = Instance.new("Frame")
-    bar.Size = UDim2.fromOffset(3, 26)
-    bar.Position = UDim2.new(0, 8, 0.5, -13)
+    bar.Size = UDim2.fromOffset(3, 18)
+    bar.Position = UDim2.new(0, 9, 0.5, -9)
     bar.BackgroundColor3 = C.accent
     bar.BorderSizePixel = 0
     bar.ZIndex = 403
     bar.Parent = f
     corner(bar, 2)
-    grad(bar, C.accent, C.pink, 90)
-    local ico = Instance.new("Frame")
-    ico.AnchorPoint = Vector2.new(0, 0.5)
-    ico.Position = UDim2.new(0, 18, 0.5, 0)
-    ico.Size = UDim2.fromOffset(20, 20)
-    ico.BackgroundColor3 = C.card2
-    ico.BorderSizePixel = 0
-    ico.ZIndex = 403
-    ico.Parent = f
-    corner(ico, 999)
-    local icoG = Instance.new("UIGradient")
-    icoG.Color = themeSeq(themeClock)
-    icoG.Parent = ico
-    table.insert(activeGradients, icoG)
+    grad(bar, C.accent, C.violet, 90)
     local dot = Instance.new("Frame")
-    dot.AnchorPoint = Vector2.new(0.5, 0.5)
-    dot.Position = UDim2.fromScale(0.5, 0.5)
-    dot.Size = UDim2.fromOffset(6, 6)
-    dot.BackgroundColor3 = C.light
+    dot.AnchorPoint = Vector2.new(0, 0.5)
+    dot.Position = UDim2.new(0, 20, 0.5, 0)
+    dot.Size = UDim2.fromOffset(7, 7)
+    dot.BackgroundColor3 = C.accent
     dot.BorderSizePixel = 0
-    dot.ZIndex = 404
-    dot.Parent = ico
+    dot.ZIndex = 403
+    dot.Parent = f
     corner(dot, 999)
     local lb = Instance.new("TextLabel")
-    lb.Position = UDim2.fromOffset(46, 0)
-    lb.Size = UDim2.new(1, -56, 1, 0)
+    lb.Position = UDM(36, 0)
+    lb.Size = UDim2.new(1, -44, 1, 0)
     lb.BackgroundTransparency = 1
     lb.Text = tostring(text)
     lb.TextColor3 = C.light
-    lb.TextSize = 12
+    lb.TextSize = 11
     lb.Font = FONT
     lb.TextXAlignment = Enum.TextXAlignment.Left
     lb.TextYAlignment = Enum.TextYAlignment.Center
+    lb.TextTruncate = Enum.TextTruncate.AtEnd
     lb.Active = false
     lb.ZIndex = 403
     lb.Parent = f
-    activeToast = wrap
-    TweenService:Create(wrap,
-        TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-        { Position = UDim2.new(1, -18, 1, -18) }):Play()
+
+    table.insert(toastStack, 1, wrap)
+    while #toastStack > TOAST_MAX do
+        local last = table.remove(toastStack)
+        if last then last:Destroy() end
+    end
+    for i, w in ipairs(toastStack) do
+        TweenService:Create(w,
+            TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+            { Position = UDim2.new(0.5, 0, 0, 14 + (i - 1) * (TOAST_H + 6)) }):Play()
+    end
     task.delay(2.6, function()
-        if not wrap or not wrap.Parent then return end
+        local idx
+        for i, w in ipairs(toastStack) do if w == wrap then idx = i break end end
+        if not idx then return end
+        table.remove(toastStack, idx)
         TweenService:Create(wrap,
-            TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
-            { Position = UDim2.new(1, 280, 1, -18) }):Play()
-        task.delay(0.32, function()
-            if wrap then wrap:Destroy() end
-            if activeToast == wrap then activeToast = nil end
-        end)
+            TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+            { Position = UDim2.new(0.5, 0, 0, -60) }):Play()
+        task.delay(0.3, function() if wrap then wrap:Destroy() end end)
+        for i, w in ipairs(toastStack) do
+            TweenService:Create(w, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                { Position = UDim2.new(0.5, 0, 0, 14 + (i - 1) * (TOAST_H + 6)) }):Play()
+        end
     end)
 end
 
@@ -466,10 +496,10 @@ local motionClock = 0
 addConn(RunService.RenderStepped, function(dt)
     themeClock += dt
     motionClock += dt
-    gradientRotation = (gradientRotation + 150 * dt) % 360
-    local seq = themeSeq(themeClock * 0.8)
-    local off = math.sin(themeClock * 1.1) * 0.10
-    local drift = math.cos(themeClock * 0.9) * 0.04
+    gradientRotation = (gradientRotation + 120 * dt) % 360
+    local seq = themeSeq(themeClock * 0.7)
+    local off = math.sin(themeClock * 0.9) * 0.07
+    local drift = math.cos(themeClock * 0.7) * 0.03
     for i = #activeGradients, 1, -1 do
         local g = activeGradients[i]
         if g and g.Parent then
@@ -502,27 +532,36 @@ addConn(RunService.RenderStepped, function(dt)
     end
 end)
 -- >>>>>>>>>> 第 04 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 05 段 / 共 17 段 —— 灵动岛·小图头像·呼吸光晕·状态灯 <<<<<<<<<<
--- 岛后柔光晕（Root 层，随岛呼吸）
-local islandGlow = glow(Root, 0, 40, CFG.IslandW + 10, C.blue, 48)
-for _, g in ipairs(islandGlow) do
-    g.Position = UDim2.new(0.5, 0, 0, 14 + CFG.IslandH / 2)
-end
+-- >>>>>>>>>> 第 05 段 / 共 17 段 —— 灵动岛·头像环·底部流光·状态灯 <<<<<<<<<<
+-- 岛底一层极弱 halo + 一条流动细线（V2 三层大光晕太糊）
+local IslandHalo = Instance.new("Frame")
+IslandHalo.AnchorPoint = Vector2.new(0.5, 0)
+IslandHalo.Position = UDim2.new(0.5, 0, 0, 10)
+IslandHalo.Size = UDim2.fromOffset(CFG.IslandW + 16, CFG.IslandH + 12)
+IslandHalo.BackgroundColor3 = C.blue
+IslandHalo.BackgroundTransparency = 0.9
+IslandHalo.BorderSizePixel = 0
+IslandHalo.ZIndex = 48
+IslandHalo.Parent = Root
+corner(IslandHalo, 999)
+local IslandLine = Instance.new("Frame")
+IslandLine.AnchorPoint = Vector2.new(0.5, 1)
+IslandLine.Size = UDim2.fromOffset(CFG.IslandW - 24, 1)
+IslandLine.BackgroundColor3 = Color3.new(1, 1, 1)
+IslandLine.BackgroundTransparency = 0.35
+IslandLine.BorderSizePixel = 0
+IslandLine.ZIndex = 54
+IslandLine.Parent = Root
+local ilg = Instance.new("UIGradient")
+ilg.Color = themeSeq(0)
+ilg.Parent = IslandLine
+table.insert(activeGradients, ilg)
 APP.addMotion(function(dt, t)
     local big = (APP.Island and APP.Island.Size.X.Offset or CFG.IslandW) > CFG.IslandW + 12
-    for i, g in ipairs(islandGlow) do
-        g.Visible = not big
-        -- 打开面板后藏起，避免大块光晕糊屏
-        if not big then
-            local pulse = 1 + math.sin(t * CFG.GlowPulse + i * 0.6) * 0.045
-            g.Size = UDim2.fromOffset(
-                (CFG.IslandW + 10 + i * 22) * pulse,
-                (CFG.IslandH + 26 + i * 10) * pulse)
-            g.Position = UDim2.new(0.5, 0, 0, 14 + CFG.IslandH / 2)
-            g.BackgroundTransparency = 0.86 + i * 0.035
-                + math.sin(t * CFG.GlowPulse) * 0.02
-        end
-    end
+    IslandHalo.Visible = not big
+    IslandLine.Visible = not big
+    ilg.Offset = Vector2.new(math.sin(t * 0.8) * 0.4, 0)
+    IslandHalo.BackgroundTransparency = 0.88 + math.sin(t * CFG.GlowPulse) * 0.04
 end)
 
 local Island = Instance.new("Frame")
@@ -537,8 +576,8 @@ Island.Active = true
 Island.Parent = Root
 APP.Island = Island
 local islandCorner = corner(Island, CFG.IslandH / 2)
-local islandStroke, islandInner = doubleStroke(Island, 1.6)
-applyGlass(Island, 0.16, 50)
+local islandStroke, islandInner = doubleStroke(Island, 1.5)
+applyGlass(Island, 0.12, 50)
 
 local IslandInner = Instance.new("CanvasGroup")
 IslandInner.Size = UDim2.fromScale(1, 1)
@@ -549,7 +588,6 @@ IslandInner.ZIndex = 51
 IslandInner.Parent = Island
 APP.IslandInner = IslandInner
 
--- 头像：外环旋转 + 小图
 local AvRing = Instance.new("Frame")
 AvRing.AnchorPoint = Vector2.new(0, 0.5)
 AvRing.Position = UDim2.new(0, 5, 0.5, 0)
@@ -560,23 +598,23 @@ AvRing.BorderSizePixel = 0
 AvRing.ZIndex = 52
 AvRing.Parent = IslandInner
 corner(AvRing, 999)
-makeAnimatedStroke(AvRing, 1.4)
-APP.addMotion(function(dt, t)
-    AvRing.Rotation = (t * 24) % 360
-    IslAv.Rotation = -(t * 24) % 360
-end)
+makeAnimatedStroke(AvRing, 1.3)
 local IslAv = Instance.new("ImageLabel")
 IslAv.AnchorPoint = Vector2.new(0.5, 0.5)
 IslAv.Position = UDim2.fromScale(0.5, 0.5)
 IslAv.Size = UDim2.fromOffset(22, 22)
-IslAv.BackgroundColor3 = C.card
-IslAv.BackgroundTransparency = 0.3
+IslAv.BackgroundColor3 = C.card2
+IslAv.BackgroundTransparency = 0
 IslAv.BorderSizePixel = 0
 IslAv.ScaleType = Enum.ScaleType.Crop
 IslAv.ZIndex = 53
 IslAv.Parent = AvRing
 corner(IslAv, 999)
-safeImage(IslAv, PHOTO_AV)
+safeImage(IslAv, PHOTO_AV, 0)
+APP.addMotion(function(dt, t)
+    AvRing.Rotation = (t * 22) % 360
+    IslAv.Rotation = -(t * 22) % 360
+end)
 
 local function islLabel(x, w, txt, size, col)
     local l = Instance.new("TextLabel")
@@ -597,9 +635,9 @@ local function islDiv(x)
     local d = Instance.new("Frame")
     d.AnchorPoint = Vector2.new(0.5, 0.5)
     d.Position = UDim2.new(0, x, 0.5, 0)
-    d.Size = UDim2.fromOffset(1, 14)
-    d.BackgroundColor3 = C.light
-    d.BackgroundTransparency = 0.78
+    d.Size = UDim2.fromOffset(1, 13)
+    d.BackgroundColor3 = C.hair
+    d.BackgroundTransparency = 0.8
     d.BorderSizePixel = 0
     d.ZIndex = 52
     d.Parent = IslandInner
@@ -623,8 +661,6 @@ APP.IslPing = islLabel(180, 28, "--", 13, C.good)
 islLabel(208, 20, "ms", 9, C.sub)
 APP.addMotion(function(dt, t)
     StatusDot.BackgroundTransparency = 0.15 + math.abs(math.sin(t * 2.2)) * 0.55
-    StatusDot.Size = UDim2.fromOffset(5 + math.sin(t * 2.2) * 1.2,
-        5 + math.sin(t * 2.2) * 1.2)
     APP.IslFps.Text = tostring(APP.FPS)
     APP.IslPing.Text = tostring(APP.PING)
     APP.IslFps.TextColor3 = APP.FPS >= 50 and C.good
@@ -633,16 +669,18 @@ APP.addMotion(function(dt, t)
         or (APP.PING < 180 and C.warn or C.bad)
 end)
 -- >>>>>>>>>> 第 05 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 06 段 / 共 17 段 —— 主面板·大图背景·遮罩·星尘·扫光 <<<<<<<<<<
-local MainShadow = shadow(Root, CFG.PanelW + 40, CFG.PanelH + 40, 0, 16, 8, 28, 0.62)
+-- >>>>>>>>>> 第 06 段 / 共 17 段 —— 主面板·顶部横幅·品牌带·ZIndex重排 <<<<<<<<<<
+-- 投影放到 Root，且随面板显隐（V2 常驻阴影在桌面上是一块灰斑）
+local MainShadow = shadow(Root, CFG.PanelW + 36, CFG.PanelH + 36, 0, 14, 8, 26, 0.6)
 MainShadow.Visible = false
 APP.MainShadow = MainShadow
+
 local Main = Instance.new("Frame")
 Main.Name = "MainPanel"
 Main.AnchorPoint = Vector2.new(0.5, 0.5)
 Main.Position = UDim2.new(0.5, 0, 0.5, 0)
 Main.Size = UDim2.fromOffset(CFG.PanelW, CFG.PanelH)
-Main.BackgroundColor3 = C.void
+Main.BackgroundColor3 = C.ink
 Main.BackgroundTransparency = 0
 Main.BorderSizePixel = 0
 Main.ClipsDescendants = true
@@ -651,215 +689,250 @@ Main.Active = true
 Main.ZIndex = 10
 Main.Parent = Root
 APP.Main = Main
-corner(Main, 24)
-doubleStroke(Main, 2.6)
+corner(Main, 20)
+doubleStroke(Main, 2.2)
 
--- 大图 + Ken Burns 微动
-local Photo = Instance.new("ImageLabel")
-Photo.Name = "MainPhoto"
-Photo.AnchorPoint = Vector2.new(0.5, 0.5)
-Photo.Position = UDim2.fromScale(0.5, 0.5)
-Photo.Size = UDim2.fromScale(1.08, 1.08)
-Photo.BackgroundColor3 = C.void
-Photo.BackgroundTransparency = 0
-Photo.BorderSizePixel = 0
-Photo.ScaleType = Enum.ScaleType.Crop
-Photo.ZIndex = 1
-Photo.Parent = Main
-safeImage(Photo, PHOTO_BG)
-local PhotoClip = Instance.new("UICorner")
-PhotoClip.CornerRadius = UDim.new(0, 24)
-PhotoClip.Parent = Photo
+-- ===== 顶部图片横幅：程序化渐变打底，图片只是加分项 =====
+local Banner = Instance.new("Frame")
+Banner.Name = "Banner"
+Banner.Size = UDim2.new(1, 0, 0, CFG.BannerH)
+Banner.BackgroundColor3 = Color3.new(1, 1, 1)
+Banner.BackgroundTransparency = 0
+Banner.BorderSizePixel = 0
+Banner.ZIndex = 1
+Banner.Parent = Main
+oneGrad(Banner, ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 34, 66)),
+    ColorSequenceKeypoint.new(0.45, Color3.fromRGB(24, 26, 62)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(42, 22, 66)) }), 12)
+local BannerImg = Instance.new("ImageLabel")
+BannerImg.Size = UDim2.fromScale(1, 1)
+BannerImg.BackgroundTransparency = 1
+BannerImg.BorderSizePixel = 0
+BannerImg.ScaleType = Enum.ScaleType.Crop
+BannerImg.ImageTransparency = 0.42
+BannerImg.ZIndex = 2
+BannerImg.Parent = Banner
+safeImage(BannerImg, PHOTO_BG, 0.42)
+local BannerShade = Instance.new("Frame")
+BannerShade.Size = UDim2.fromScale(1, 1)
+BannerShade.BackgroundColor3 = C.void
+BannerShade.BackgroundTransparency = 0.28
+BannerShade.BorderSizePixel = 0
+BannerShade.ZIndex = 3
+BannerShade.Parent = Banner
+local BannerLine = Instance.new("Frame")
+BannerLine.AnchorPoint = Vector2.new(0, 1)
+BannerLine.Position = UDim2.new(0, 0, 1, 0)
+BannerLine.Size = UDim2.new(1, 0, 0, 1)
+BannerLine.BackgroundColor3 = Color3.new(1, 1, 1)
+BannerLine.BackgroundTransparency = 0.3
+BannerLine.BorderSizePixel = 0
+BannerLine.ZIndex = 4
+BannerLine.Parent = Banner
+grad(BannerLine, C.accent, C.violet, 0)
 
--- 压暗遮罩（图片加载失败也不花屏）
+-- 全屏极弱底：单一 UIGradient（修 V2 同对象双渐变冲突）
 local Veil = Instance.new("Frame")
 Veil.Name = "MainVeil"
 Veil.Size = UDim2.fromScale(1, 1)
 Veil.BackgroundColor3 = C.void
-Veil.BackgroundTransparency = 0.42
+Veil.BackgroundTransparency = 0.62
 Veil.BorderSizePixel = 0
 Veil.ZIndex = 3
 Veil.Parent = Main
-corner(Veil, 24)
-grad(Veil, C.void, C.card, 90)
-local veilGlow = Instance.new("UIGradient")
-veilGlow.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, C.blue),
-    ColorSequenceKeypoint.new(0.5, C.void),
-    ColorSequenceKeypoint.new(1, C.pink) })
-veilGlow.Transparency = NumberSequence.new(0.9)
-veilGlow.Rotation = 45
-veilGlow.Parent = Veil
+oneGrad(Veil, ColorSequence.new({
+    ColorSequenceKeypoint.new(0, C.ink),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 18, 38)) }), 90)
 
--- 星尘 / 扫描线 / 扫光 / 边缘辉光
-local dust = particles(Main, CFG.ParticleCount, 4)
-local lines = scanlines(Main, 7, 4)
-local sweepF = sweep(Main, 5)
-local edgeGlow = glow(Main, CFG.PanelW / 2, CFG.PanelH / 2,
-    CFG.PanelW - 40, C.violet, 2)
+-- 单层柔光：放在遮罩之上（V2 放 z=2 被 z=3 的遮罩吃掉，白做）
+local edgeGlow = glow(Main, CFG.PanelW / 2, CFG.PanelH * 0.62,
+    CFG.PanelW - 120, C.violet, 4)
+
+-- 华丽层：默认关，不动就干净；开了也不叠在文字上
+local dust = particles(Main, CFG.ParticleCount, 5)
+local lines = scanlines(Main, 7, 5)
+local sweepF = sweep(Main, 6)
+for _, p in ipairs(dust) do p.obj.Visible = CFG.Fancy end
+for _, l in ipairs(lines) do l.Visible = CFG.Fancy end
+sweepF.Visible = CFG.Fancy
+
 local topHi = Instance.new("Frame")
-topHi.Size = UDim2.new(1, 0, 0, 2)
-topHi.Position = UDim2.fromOffset(0, 0)
+topHi.Size = UDim2.new(1, 0, 0, 1)
 topHi.BackgroundColor3 = Color3.new(1, 1, 1)
-topHi.BackgroundTransparency = 0.6
+topHi.BackgroundTransparency = 0.45
 topHi.BorderSizePixel = 0
-topHi.ZIndex = 8
+topHi.ZIndex = 7
 topHi.Parent = Main
-grad(topHi, C.accent, C.pink, 0)
+grad(topHi, C.accent, C.violet, 0)
 local bottomRef = Instance.new("Frame")
 bottomRef.AnchorPoint = Vector2.new(0, 1)
 bottomRef.Position = UDim2.new(0, 0, 1, 0)
-bottomRef.Size = UDim2.new(1, 0, 0, 54)
-bottomRef.BackgroundTransparency = 0
+bottomRef.Size = UDim2.new(1, 0, 0, 42)
 bottomRef.BackgroundColor3 = Color3.new(1, 1, 1)
+bottomRef.BackgroundTransparency = 0
 bottomRef.BorderSizePixel = 0
-bottomRef.ZIndex = 8
+bottomRef.ZIndex = 7
 bottomRef.Parent = Main
 local brg = Instance.new("UIGradient")
 brg.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, C.void), ColorSequenceKeypoint.new(1, C.accent) })
 brg.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
+    NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
 brg.Rotation = 90
 brg.Parent = bottomRef
 
 APP.addMotion(function(dt, t)
     MainShadow.Visible = Main.Visible
-    MainShadow.Size = UDim2.fromOffset(Main.Size.X.Offset + 40, Main.Size.Y.Offset + 40)
-    local z = 1.075 + math.sin(t * 0.16) * 0.012
-    Photo.Size = UDim2.fromScale(z, z)
-    Photo.Position = UDim2.fromScale(0.5 + math.sin(t * 0.11) * 0.006,
-        0.5 + math.cos(t * 0.13) * 0.006)
-    sweepF.Position = UDim2.new(-0.3 + ((t * CFG.SweepSpeed) % 1.6), 0, 0.5, 0)
-    for i, p in ipairs(dust) do
-        p.obj.Position = UDim2.fromScale(
-            p.x + math.sin(t * p.sp + p.ph) * 0.012,
-            p.y + math.cos(t * p.sp * 0.8 + p.ph) * 0.02)
-        p.obj.BackgroundTransparency = 0.42 + math.sin(t * 1.6 + p.ph) * 0.3
-    end
-    for i, l in ipairs(lines) do
-        l.Position = UDim2.new(0, 0, 0, ((t * 22 + i * 62) % (CFG.PanelH + 60)) - 30)
-        l.BackgroundTransparency = 0.9 + math.sin(t + i) * 0.05
-    end
+    MainShadow.Size = UDim2.fromOffset(Main.Size.X.Offset + 36, Main.Size.Y.Offset + 36)
+    BannerImg.ImageTransparency = 0.40 + math.sin(t * 0.35) * 0.05
+    BannerLine.BackgroundTransparency = 0.28 + math.sin(t * 1.4) * 0.14
+    topHi.BackgroundTransparency = 0.42 + math.sin(t * 1.2) * 0.18
     for i, g in ipairs(edgeGlow) do
-        g.BackgroundTransparency = 0.9 + i * 0.02
-            + math.sin(t * 0.9 + i) * 0.025
+        g.BackgroundTransparency = 0.91 + i * 0.02 + math.sin(t * 0.7 + i) * 0.02
     end
-    topHi.BackgroundTransparency = 0.5 + math.sin(t * 1.8) * 0.22
+    if CFG.Fancy then
+        sweepF.Position = UDim2.new(-0.3 + ((t * CFG.SweepSpeed) % 1.6), 0, 0.5, 0)
+        for i, p in ipairs(dust) do
+            p.obj.Position = UDim2.fromScale(
+                p.x + math.sin(t * p.sp + p.ph) * 0.012,
+                p.y + math.cos(t * p.sp * 0.8 + p.ph) * 0.02)
+            p.obj.BackgroundTransparency = 0.45 + math.sin(t * 1.6 + p.ph) * 0.28
+        end
+        for i, l in ipairs(lines) do
+            l.Position = UDim2.new(0, 0, 0, ((t * 22 + i * 62) % (CFG.PanelH + 60)) - 30)
+        end
+    end
 end)
 
+-- ===== 内容层 =====
 local MainContent = Instance.new("Frame")
 MainContent.Size = UDim2.fromScale(1, 1)
 MainContent.BackgroundTransparency = 1
 MainContent.BorderSizePixel = 0
-MainContent.ZIndex = 9
+MainContent.ZIndex = 10
 MainContent.Parent = Main
+
 local Brand = Instance.new("TextLabel")
-Brand.Position = UDM(16, 12)
-Brand.Size = UDim2.fromOffset(240, 24)
+Brand.Position = UDM(16, CFG.BannerH + 10)
+Brand.Size = UDim2.fromOffset(240, 22)
 Brand.BackgroundTransparency = 1
 Brand.Text = "DB UI  ·  PRIME"
 Brand.TextColor3 = C.light
 Brand.TextSize = 17
 Brand.Font = FONT
 Brand.TextXAlignment = Enum.TextXAlignment.Left
-Brand.ZIndex = 10
+Brand.ZIndex = 11
 Brand.Parent = MainContent
 makeLabelGrad(Brand)
 local SubTitle = Instance.new("TextLabel")
-SubTitle.Position = UDM(16, 34)
-SubTitle.Size = UDim2.fromOffset(280, 14)
+SubTitle.Position = UDM(16, CFG.BannerH + 32)
+SubTitle.Size = UDim2.fromOffset(300, 12)
 SubTitle.BackgroundTransparency = 1
 SubTitle.Text = "155 项  /  14 类  ·  仅自己的测试地图"
 SubTitle.TextColor3 = C.sub
 SubTitle.TextSize = 9
 SubTitle.Font = FONT
 SubTitle.TextXAlignment = Enum.TextXAlignment.Left
-SubTitle.ZIndex = 10
+SubTitle.ZIndex = 11
 SubTitle.Parent = MainContent
 local TitleLine = Instance.new("Frame")
-TitleLine.Position = UDM(16, 50)
-TitleLine.Size = UDim2.fromOffset(300, 1)
-TitleLine.BackgroundColor3 = C.accent
-TitleLine.BackgroundTransparency = 0.55
+TitleLine.Position = UDM(16, CFG.BannerH + 48)
+TitleLine.Size = UDim2.new(1, -32, 0, 1)
+TitleLine.BackgroundColor3 = Color3.new(1, 1, 1)
+TitleLine.BackgroundTransparency = 0.5
 TitleLine.BorderSizePixel = 0
-TitleLine.ZIndex = 10
+TitleLine.ZIndex = 11
 TitleLine.Parent = MainContent
-grad(TitleLine, C.accent, C.pink, 0)
+grad(TitleLine, C.accent, C.violet, 0)
 
 local MinusCircle = Instance.new("TextButton")
 MinusCircle.AnchorPoint = Vector2.new(1, 0)
-MinusCircle.Position = UDim2.new(1, -12, 0, 12)
-MinusCircle.Size = UDim2.fromOffset(30, 30)
+MinusCircle.Position = UDim2.new(1, -12, 0, CFG.BannerH + 10)
+MinusCircle.Size = UDim2.fromOffset(28, 28)
 MinusCircle.BackgroundColor3 = C.card2
-MinusCircle.BackgroundTransparency = 0.25
+MinusCircle.BackgroundTransparency = 0.2
 MinusCircle.BorderSizePixel = 0
 MinusCircle.Text = "−"
 MinusCircle.TextColor3 = C.light
-MinusCircle.TextSize = 19
+MinusCircle.TextSize = 18
 MinusCircle.Font = FONT
 MinusCircle.AutoButtonColor = false
 MinusCircle.ZIndex = 60
 MinusCircle.Parent = MainContent
 corner(MinusCircle, 999)
-doubleStroke(MinusCircle, 1.5)
+doubleStroke(MinusCircle, 1.3)
 
+-- 侧滑条：parent 改 Root（V2 放在 ClipsDescendants=true 的 Main 内右外侧 → 被裁掉，根本点不到）
 local SideControls = Instance.new("Frame")
-SideControls.AnchorPoint = Vector2.new(0, 0)
-SideControls.Position = UDim2.new(1, 6, 0, 0)
-SideControls.Size = UDim2.fromOffset(30, CFG.PanelH)
+SideControls.AnchorPoint = Vector2.new(0, 0.5)
+SideControls.Size = UDim2.fromOffset(26, CFG.PanelH - 46)
 SideControls.BackgroundTransparency = 1
 SideControls.BorderSizePixel = 0
+SideControls.Visible = false
 SideControls.ZIndex = 30
-SideControls.Parent = Main
+SideControls.Parent = Root
+APP.SideControls = SideControls
 local SwipeBar = Instance.new("Frame")
-SwipeBar.Size = UDim2.fromOffset(30, CFG.PanelH - 38)
+SwipeBar.Size = UDim2.fromOffset(26, CFG.PanelH - 46)
 SwipeBar.BackgroundColor3 = C.card
-SwipeBar.BackgroundTransparency = 0.28
+SwipeBar.BackgroundTransparency = 0.25
 SwipeBar.BorderSizePixel = 0
 SwipeBar.Active = true
 SwipeBar.ZIndex = 31
 SwipeBar.Parent = SideControls
-corner(SwipeBar, 15)
-applyGlass(SwipeBar, 0.3, 31)
-doubleStroke(SwipeBar, 1.4)
+corner(SwipeBar, 13)
+applyGlass(SwipeBar, 0.26, 31)
+doubleStroke(SwipeBar, 1.2)
 local SwipeIcon = Instance.new("TextLabel")
 SwipeIcon.Size = UDim2.fromScale(1, 1)
 SwipeIcon.BackgroundTransparency = 1
 SwipeIcon.Text = "↑"
 SwipeIcon.TextColor3 = C.accent
-SwipeIcon.TextSize = 16
+SwipeIcon.TextSize = 15
 SwipeIcon.Font = FONT
 SwipeIcon.ZIndex = 32
 SwipeIcon.Parent = SwipeBar
+APP.addMotion(function()
+    SideControls.Visible = Main.Visible
+    local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
+        or Vector2.new(900, 600)
+    SideControls.Position = UDim2.new(0.5, Main.Size.X.Offset / 2 + 8, 0.5, 0)
+    SwipeBar.Size = UDim2.fromOffset(26, math.max(36, Main.Size.Y.Offset - 46))
+end)
 -- >>>>>>>>>> 第 06 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 07 段 / 共 17 段 —— 内容骨架·分类栏·账户·顶部信息框 <<<<<<<<<<
+-- >>>>>>>>>> 第 07 段 / 共 17 段 —— 内容骨架·左导航·内容区·底部状态条 <<<<<<<<<<
+local Y0 = CFG.BannerH + 56
+local BODY_H = CFG.PanelH - Y0 - CFG.StatusH - 10
+
 local Sidebar = Instance.new("ScrollingFrame")
-Sidebar.Position = UDM(12, 58)
-Sidebar.Size = UDim2.new(0, 128, 1, -112)
+Sidebar.Position = UDM(CFG.Pad, Y0)
+Sidebar.Size = UDim2.fromOffset(CFG.NavW, BODY_H)
 Sidebar.BackgroundTransparency = 1
 Sidebar.BorderSizePixel = 0
 Sidebar.ScrollBarThickness = 2
 Sidebar.ScrollBarImageColor3 = C.accent
 Sidebar.ScrollingEnabled = true
 Sidebar.CanvasSize = UDim2.fromOffset(0, 0)
-Sidebar.ZIndex = 10
+Sidebar.ZIndex = 11
 Sidebar.Parent = MainContent
 APP.Sidebar = Sidebar
-local SidebarVeil = Instance.new("Frame")
-SidebarVeil.AnchorPoint = Vector2.new(0, 0.5)
-SidebarVeil.Position = UDim2.new(0, 0, 0.5, 0)
-SidebarVeil.Size = UDim2.fromOffset(4, 1)
-SidebarVeil.BackgroundTransparency = 1
-SidebarVeil.BorderSizePixel = 0
-SidebarVeil.ZIndex = 9
-SidebarVeil.Parent = MainContent
+local NavRule = Instance.new("Frame")
+NavRule.AnchorPoint = Vector2.new(0, 0.5)
+NavRule.Position = UDim2.new(0, CFG.Pad + CFG.NavW + 7, 0.5, 0)
+NavRule.Size = UDim2.fromOffset(1, BODY_H * 0.86)
+NavRule.BackgroundColor3 = Color3.new(1, 1, 1)
+NavRule.BackgroundTransparency = 0.55
+NavRule.BorderSizePixel = 0
+NavRule.ZIndex = 11
+NavRule.Parent = MainContent
+grad(NavRule, C.accent, C.violet, 90)
 
 local Content = Instance.new("Frame")
-Content.Position = UDM(150, 58)
-Content.Size = UDim2.new(1, -162, 1, -112)
+Content.Position = UDM(CFG.Pad + CFG.NavW + 16, Y0)
+Content.Size = UDim2.fromOffset(CFG.PanelW - (CFG.Pad + CFG.NavW + 16) - CFG.Pad, BODY_H)
 Content.BackgroundTransparency = 1
-Content.ZIndex = 10
+Content.ZIndex = 11
 Content.Parent = MainContent
 local rows = Instance.new("ScrollingFrame")
 rows.Name = "Rows"
@@ -869,66 +942,92 @@ rows.BorderSizePixel = 0
 rows.ScrollBarThickness = 3
 rows.ScrollBarImageColor3 = C.accent
 rows.ScrollingEnabled = true
-rows.ZIndex = 10
+rows.ZIndex = 11
 rows.Parent = Content
 APP.rows = rows
+-- 修：滚动时收起下拉，否则浮层停在旧坐标
+addConn(rows:GetPropertyChangedSignal("CanvasPosition"), function()
+    if APP.openDropdown then APP.openDropdown.Visible = false APP.openDropdown = nil end
+end)
+
+-- ===== 底部状态条 =====
+local StatusBar = Instance.new("Frame")
+StatusBar.AnchorPoint = Vector2.new(0, 1)
+StatusBar.Position = UDim2.new(0, 0, 1, 0)
+StatusBar.Size = UDim2.new(1, 0, 0, CFG.StatusH)
+StatusBar.BackgroundColor3 = C.void
+StatusBar.BackgroundTransparency = 0.32
+StatusBar.BorderSizePixel = 0
+StatusBar.ZIndex = 12
+StatusBar.Parent = MainContent
+local sbLine = Instance.new("Frame")
+sbLine.Size = UDim2.new(1, 0, 0, 1)
+sbLine.BackgroundColor3 = Color3.new(1, 1, 1)
+sbLine.BackgroundTransparency = 0.55
+sbLine.BorderSizePixel = 0
+sbLine.ZIndex = 13
+sbLine.Parent = StatusBar
+grad(sbLine, C.accent, C.violet, 0)
 
 local ProfileFrame = Instance.new("Frame")
-ProfileFrame.AnchorPoint = Vector2.new(0, 1)
-ProfileFrame.Position = UDim2.new(0, 12, 1, -12)
-ProfileFrame.Size = UDim2.fromOffset(250, 36)
+ProfileFrame.Position = UDM(CFG.Pad, 3)
+ProfileFrame.Size = UDim2.fromOffset(230, CFG.StatusH - 6)
 ProfileFrame.BackgroundTransparency = 1
 ProfileFrame.ClipsDescendants = true
-ProfileFrame.ZIndex = 10
-ProfileFrame.Parent = MainContent
-local ProfileCard = Instance.new("Frame")
-ProfileCard.Size = UDim2.fromScale(1, 1)
-ProfileCard.BackgroundTransparency = 1
-ProfileCard.BorderSizePixel = 0
-ProfileCard.ZIndex = 10
-ProfileCard.Parent = ProfileFrame
-corner(ProfileCard, 12)
-applyGlass(ProfileCard, 0.3, 10)
+ProfileFrame.ZIndex = 13
+ProfileFrame.Parent = StatusBar
 local Avatar = Instance.new("ImageLabel")
 Avatar.AnchorPoint = Vector2.new(0, 0.5)
-Avatar.Position = UDim2.new(0, 5, 0.5, 0)
-Avatar.Size = UDim2.fromOffset(26, 26)
+Avatar.Position = UDim2.new(0, 2, 0.5, 0)
+Avatar.Size = UDim2.fromOffset(22, 22)
 Avatar.BackgroundColor3 = C.card2
-Avatar.BackgroundTransparency = 0.3
+Avatar.BackgroundTransparency = 0
 Avatar.BorderSizePixel = 0
 Avatar.ScaleType = Enum.ScaleType.Crop
-Avatar.ZIndex = 12
+Avatar.ZIndex = 14
 Avatar.Parent = ProfileFrame
 corner(Avatar, 999)
-makeAnimatedStroke(Avatar, 1.2)
-safeImage(Avatar, PHOTO_AV)
+makeAnimatedStroke(Avatar, 1.1)
+safeImage(Avatar, PHOTO_AV, 0)
 local NameLabel = Instance.new("TextLabel")
-NameLabel.Position = UDM(38, 2)
-NameLabel.Size = UDim2.fromOffset(200, 16)
+NameLabel.Position = UDM(30, 2)
+NameLabel.Size = UDim2.fromOffset(190, 14)
 NameLabel.BackgroundTransparency = 1
 NameLabel.Text = "@" .. LP.Name
 NameLabel.TextColor3 = C.light
-NameLabel.TextSize = 12
+NameLabel.TextSize = 11
 NameLabel.Font = FONT
 NameLabel.TextXAlignment = Enum.TextXAlignment.Left
 NameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-NameLabel.ZIndex = 12
+NameLabel.ZIndex = 14
 NameLabel.Parent = ProfileFrame
 local RegLabel = Instance.new("TextLabel")
-RegLabel.Position = UDM(38, 18)
-RegLabel.Size = UDim2.fromOffset(200, 14)
+RegLabel.Position = UDM(30, 16)
+RegLabel.Size = UDim2.fromOffset(190, 11)
 RegLabel.BackgroundTransparency = 1
 RegLabel.Text = "注册 " .. os.date("%Y-%m-%d", os.time() - LP.AccountAge * 86400)
 RegLabel.TextColor3 = C.sub
-RegLabel.TextSize = 9
+RegLabel.TextSize = 8
 RegLabel.Font = FONT
 RegLabel.TextXAlignment = Enum.TextXAlignment.Left
-RegLabel.ZIndex = 12
+RegLabel.ZIndex = 14
 RegLabel.Parent = ProfileFrame
+local BackendLabel = Instance.new("TextLabel")
+BackendLabel.AnchorPoint = Vector2.new(1, 0.5)
+BackendLabel.Position = UDim2.new(1, -CFG.Pad, 0.5, 0)
+BackendLabel.Size = UDim2.fromOffset(180, 16)
+BackendLabel.BackgroundTransparency = 1
+BackendLabel.Text = "渲染 " .. APP.RenderBackend .. "  ·  v3.0"
+BackendLabel.TextColor3 = C.sub
+BackendLabel.TextSize = 9
+BackendLabel.Font = FONT
+BackendLabel.TextXAlignment = Enum.TextXAlignment.Right
+BackendLabel.ZIndex = 14
+BackendLabel.Parent = StatusBar
 
 local TopInfoLayer = Instance.new("Frame")
 TopInfoLayer.AnchorPoint = Vector2.new(0.5, 1)
-TopInfoLayer.Size = UDim2.fromOffset(372, 32)
+TopInfoLayer.Size = UDim2.fromOffset(372, 30)
 TopInfoLayer.BackgroundTransparency = 1
 TopInfoLayer.Visible = false
 TopInfoLayer.ZIndex = 40
@@ -937,25 +1036,25 @@ APP.TopInfo = TopInfoLayer
 local function makeTopPill(text, x, w, r)
     local p = Instance.new("TextButton")
     p.Position = UDM(x, 0)
-    p.Size = UDim2.fromOffset(w, 30)
+    p.Size = UDim2.fromOffset(w, 28)
     p.BackgroundTransparency = 1
     p.BorderSizePixel = 0
     p.Text = text
     p.TextColor3 = C.light
-    p.TextSize = 11
+    p.TextSize = 10
     p.Font = FONT
     p.AutoButtonColor = false
     p.ZIndex = 41
     p.Parent = TopInfoLayer
     corner(p, r)
-    applyGlass(p, 0.28, 41)
-    doubleStroke(p, 1.3)
+    applyGlass(p, 0.24, 41)
+    doubleStroke(p, 1.1)
     return p
 end
 local TimePill = makeTopPill("0:00", 0, 66, 10)
-local FpsPill  = makeTopPill("FPS: --", 74, 76, 14)
-local PingPill = makeTopPill("Ping: --", 158, 88, 18)
-local ClearBtn = makeTopPill("清理开关", 254, 118, 12)
+local FpsPill  = makeTopPill("FPS: --", 74, 76, 13)
+local PingPill = makeTopPill("Ping: --", 158, 88, 17)
+local ClearBtn = makeTopPill("清理开关", 254, 118, 11)
 task.spawn(function()
     while TopInfoLayer and TopInfoLayer.Parent do
         TimePill.Text = os.date("!%H:%M", os.time() + 8 * 3600)
@@ -968,7 +1067,7 @@ APP.addMotion(function()
 end)
 -- >>>>>>>>>> 第 07 段结束 <<<<<<<<<<
 -- >>>>>>>>>> 第 08 段 / 共 17 段 —— 右上角功能名堆叠·玻璃卡 <<<<<<<<<<
-local FUNC_ITEM_H = 44
+local FUNC_ITEM_H = 40
 local FuncStack = Instance.new("Frame")
 FuncStack.AnchorPoint = Vector2.new(1, 0)
 FuncStack.Position = UDim2.new(1, -18, 0, 14)
@@ -995,16 +1094,16 @@ function APP.addStack(key, name)
     local card = Instance.new("Frame")
     card.AnchorPoint = Vector2.new(1, 0)
     card.Position = UDim2.new(1, 350, 0, 0)
-    card.Size = UDim2.fromOffset(300, 36)
+    card.Size = UDim2.fromOffset(288, 32)
     card.BackgroundTransparency = 1
     card.BorderSizePixel = 0
     card.ZIndex = 301
     card.Parent = FuncStack
     corner(card, 11)
-    applyGlass(card, 0.26, 301)
+    applyGlass(card, 0.2, 301)
     doubleStroke(card, 1.3)
     local bar = Instance.new("Frame")
-    bar.Size = UDim2.fromOffset(3, 22)
+    bar.Size = UDim2.fromOffset(3, 18)
     bar.Position = UDim2.new(0, 8, 0.5, -11)
     bar.BackgroundColor3 = C.accent
     bar.BorderSizePixel = 0
@@ -1019,7 +1118,7 @@ function APP.addStack(key, name)
     l.BackgroundTransparency = 1
     l.Text = name
     l.TextColor3 = Color3.new(1, 1, 1)
-    l.TextSize = 16
+    l.TextSize = 13
     l.Font = FONT
     l.TextXAlignment = Enum.TextXAlignment.Right
     l.TextTransparency = 1
@@ -1073,9 +1172,15 @@ local function updateLayout()
     local h = portrait and math.clamp(vp.Y * 0.60, 320, 460)
         or math.clamp(vp.Y * 0.68, 320, 460)
     Main.Size = UDim2.fromOffset(w, h)
-    SideControls.Size = UDim2.fromOffset(30, h)
-    SwipeBar.Size = UDim2.fromOffset(30, math.max(36, h - 38))
-    TopInfoLayer.Position = UDim2.new(0.5, 0, 0.5, -h / 2 - 12)
+    SideControls.Size = UDim2.fromOffset(26, math.max(36, h - 46))
+    SwipeBar.Size = UDim2.fromOffset(26, math.max(36, h - 46))
+    TopInfoLayer.Position = UDim2.new(0.5, 0, 0.5, -h / 2 - 14)
+    local y0 = CFG.BannerH + 56
+    local bh = math.max(120, h - y0 - CFG.StatusH - 10)
+    Sidebar.Size = UDim2.fromOffset(CFG.NavW, bh)
+    Content.Size = UDim2.fromOffset(
+        math.max(180, w - (CFG.Pad + CFG.NavW + 16) - CFG.Pad), bh)
+    NavRule.Size = UDim2.fromOffset(1, bh * 0.86)
 end
 updateLayout()
 addConn(Camera:GetPropertyChangedSignal("ViewportSize"), updateLayout)
@@ -1088,6 +1193,7 @@ local function openMain()
     TweenService:Create(BlurFX, TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
         { Size = CFG.BlurSize }):Play()
     Main.Visible = false
+    SideControls.Visible = false
     Island.Visible = true
     TweenService:Create(IslandInner, TweenInfo.new(0.18), { GroupTransparency = 1 }):Play()
     local tw = TweenService:Create(Island,
@@ -1105,7 +1211,7 @@ local function openMain()
         TopInfoLayer.Visible = true
         if renderCategory then renderCategory(APP.currentCat or 1) end
         -- 内容分层回弹入场
-        local group = { Sidebar, Content, ProfileFrame }
+        local group = { Sidebar, Content, StatusBar }
         for i, o in ipairs(group) do
             local orig = o.Position
             o.Position = UDim2.new(orig.X.Scale, orig.X.Offset,
@@ -1300,7 +1406,7 @@ for _, f in ipairs(FUNC) do
     APP.dropVals[f.key] = f.opts and f.opts[1] or ""
 end
 -- >>>>>>>>>> 第 10 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 11 段 / 共 17 段 —— 数据驱动控件渲染器·悬停光效 <<<<<<<<<<
+-- >>>>>>>>>> 第 11 段 / 共 17 段 —— 数据驱动控件渲染器·开关/滑块/下拉 <<<<<<<<<<
 local activeSlider, catButtons = nil, {}
 local function newRow(y, height)
     local r = Instance.new("CanvasGroup")
@@ -1372,8 +1478,17 @@ local function makeRow(f, y, idx)
     track.AnchorPoint = Vector2.new(1, 0.5)
     track.Position = UDim2.new(1, -8, 0.5, 0)
     track.Size = UDim2.fromOffset(34, 18)
-    track.BackgroundColor3 = APP.states[f.key] and C.blue or C.card2
-    track.BackgroundTransparency = APP.states[f.key] and 0.1 or 0.55
+    track.BackgroundColor3 = APP.states[f.key] and C.accent or C.card2
+    track.BackgroundTransparency = APP.states[f.key] and 0.18 or 0.5
+    local trackShade = Instance.new("Frame")
+    trackShade.Size = UDM(30, 14)
+    trackShade.Position = UDM(2, 2)
+    trackShade.BackgroundColor3 = C.void
+    trackShade.BackgroundTransparency = 0.72
+    trackShade.BorderSizePixel = 0
+    trackShade.ZIndex = 7
+    trackShade.Parent = track
+    corner(trackShade, 7)
     track.BorderSizePixel = 0
     track.ZIndex = 6
     track.Parent = r
@@ -1381,9 +1496,19 @@ local function makeRow(f, y, idx)
     local knob = Instance.new("Frame")
     knob.Size = UDim2.fromOffset(12, 12)
     knob.Position = UDim2.fromOffset(APP.states[f.key] and 19 or 3, 3)
-    knob.BackgroundColor3 = C.light
+    knob.BackgroundColor3 = Color3.new(1, 1, 1)
     knob.BorderSizePixel = 0
-    knob.ZIndex = 7
+    knob.ZIndex = 9
+    local knobGlow = Instance.new("Frame")
+    knobGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+    knobGlow.Position = UDim2.fromScale(0.5, 0.5)
+    knobGlow.Size = UDM(16, 16)
+    knobGlow.BackgroundColor3 = C.accent
+    knobGlow.BackgroundTransparency = 0.78
+    knobGlow.BorderSizePixel = 0
+    knobGlow.ZIndex = 8
+    knobGlow.Parent = knob
+    corner(knobGlow, 999)
     knob.Parent = track
     corner(knob, 999)
     local hit = Instance.new("TextButton")
@@ -1397,8 +1522,8 @@ local function makeRow(f, y, idx)
         local on = not APP.states[f.key]
         APP.states[f.key] = on
         TweenService:Create(track, TweenInfo.new(0.2),
-            { BackgroundColor3 = on and C.blue or C.card2,
-              BackgroundTransparency = on and 0.1 or 0.55 }):Play()
+            { BackgroundColor3 = on and C.accent or C.card2,
+              BackgroundTransparency = on and 0.18 or 0.5 }):Play()
         TweenService:Create(knob, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
             { Position = UDim2.fromOffset(on and 19 or 3, 3) }):Play()
         if runFunc then runFunc(f, on) end
@@ -1434,12 +1559,14 @@ local function makeSliderRow(f, y, idx)
     local fill = Instance.new("Frame")
     local a0 = math.clamp((APP.sliderVals[f.key] - f.mn) / math.max(f.mx - f.mn, 1), 0, 1)
     fill.Size = UDim2.fromScale(a0, 1)
-    fill.BackgroundColor3 = C.accent
+    fill.BackgroundColor3 = Color3.new(1, 1, 1)
     fill.BorderSizePixel = 0
+    oneGrad(fill, ColorSequence.new({
+        ColorSequenceKeypoint.new(0, C.accent),
+        ColorSequenceKeypoint.new(1, C.violet) }), 0)
     fill.ZIndex = 7
     fill.Parent = track
     corner(fill, 3)
-    grad(fill, C.blue, C.pink, 0)
     local knob = Instance.new("Frame")
     knob.AnchorPoint = Vector2.new(0.5, 0.5)
     knob.Position = UDim2.fromScale(a0, 0.5)
@@ -1493,7 +1620,7 @@ addConn(UIS.InputEnded, function(i)
         or i.UserInputType == Enum.UserInputType.MouseButton1) then activeSlider = nil end
 end)
 
-local openDropdown = nil
+APP.openDropdown = nil
 local function makeDropdownRow(f, y, idx)
     local r = newRow(y, 30)
     rowLabel(r, f.n, 130)
@@ -1544,48 +1671,19 @@ local function makeDropdownRow(f, y, idx)
             APP.dropVals[f.key] = v
             box.Text = v
             holder.Visible = false
-            openDropdown = nil
+            APP.openDropdown = nil
             if runFunc then runFunc(f, v) end
         end)
     end
     list.CanvasSize = UDim2.fromOffset(0, #f.opts * 24)
     box.Activated:Connect(function()
-        if openDropdown and openDropdown ~= holder then openDropdown.Visible = false end
+        if APP.openDropdown and APP.openDropdown ~= holder then APP.openDropdown.Visible = false end
         holder.Visible = not holder.Visible
-        openDropdown = holder.Visible and holder or nil
-        if holder.Visible then
-            local ap, sz = box.AbsolutePosition, box.AbsoluteSize
-            holder.Position = UDim2.new(0, ap.X - 24, 0, ap.Y + sz.Y + 2)
-        end
-    end)
-    animateRow(r, y, (idx - 1) * 0.05)
-end
-
-local function makeButtonRow(f, y, idx)
-    local r = Instance.new("TextButton")
-    r.Size = UDim2.new(1, -6, 0, 30)
-    r.Position = UDim2.fromOffset(0, y + 10)
-    r.BackgroundColor3 = C.card
-    r.BackgroundTransparency = 0.28
-    r.BorderSizePixel = 0
-    r.Text = f.n
-    r.TextColor3 = C.accent
-    r.TextSize = 11
-    r.Font = FONT
-    r.AutoButtonColor = false
-    r.ZIndex = 5
-    r.Parent = rows
-    corner(r, 9)
-    doubleStroke(r, 1.2)
-    local bacc = Instance.new("Frame")
-    bacc.Position = UDM(0, 6)
-    bacc.Size = UDim2.fromOffset(2, 18)
-    bacc.BackgroundColor3 = C.accent
-    ba-- >>>>>>>>>> 第 12 段 / 共 17 段 —— 分类切换·选中光条·清理开关 <<<<<<<<<<
+        APP.openDropdown = holder.Visible and holder or -- >>>>>>>>>> 第 12 段 / 共 17 段 —— 分类切换·选中光条·清理开关 <<<<<<<<<<
 renderCategory = function(cat)
     APP.currentCat = cat
     activeSlider = nil
-    if openDropdown then openDropdown.Visible = false openDropdown = nil end
+    if APP.openDropdown then APP.openDropdown.Visible = false APP.openDropdown = nil end
     for i, item in ipairs(catButtons) do
         local b = item.btn or item
         b.BackgroundTransparency = (i == cat) and 0.2 or 1
@@ -1619,8 +1717,8 @@ for i, name in ipairs(CATS) do
     local b = Instance.new("TextButton")
     b.Size = UDim2.new(1, -4, 0, 26)
     b.Position = UDim2.fromOffset(0, (i - 1) * 30)
-    b.BackgroundColor3 = C.card
-    b.BackgroundTransparency = 1
+    b.BackgroundColor3 = C.card2
+    b.BackgroundTransparency = 0.55
     b.BorderSizePixel = 0
     b.Text = name
     b.TextColor3 = C.sub
@@ -1631,7 +1729,7 @@ for i, name in ipairs(CATS) do
     b.ZIndex = 5
     b.Parent = Sidebar
     corner(b, 8)
-    applyGlass(b, 1, 5)
+    applyGlass(b, 0.5, 5)
     local sel = Instance.new("Frame")
     sel.AnchorPoint = Vector2.new(0, 0.5)
     sel.Position = UDim2.new(0, 2, 0.5, 0)
@@ -1674,29 +1772,39 @@ ClearBtn.Activated:Connect(function()
     APP.toast("全部开关已复位")
 end)
 -- >>>>>>>>>> 第 12 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 13 段 / 共 17 段 —— FOV蓝圈绘制·角色引用·扣血窗口 <<<<<<<<<<
-local Ring, RingHot, Arcs, Ticks = nil, nil, {}, {}
+-- >>>>>>>>>> 第 13 段 / 共 17 段 —— FOV蓝圈·单圈流动弧·角色引用·扣血窗口 <<<<<<<<<<
+-- ===== V3 FOV：一个主圈 + 一段流动弧 + 一道内细圈 + 4 个微刻度 =====
+-- 圈内有敌只让弧变亮加粗，不再套第二个大红圈（V2 那样很吵）
+local Arcs, Ticks, RingHot = {}, {}, nil
 local GuiRing, GuiTicks = nil, {}
+
 if APP.DrawingOK then
-    for i = 1, 3 do
-        pcall(function()
-            local c = Drawing.new("Circle")
-            c.NumSides = 64; c.Filled = false
-            c.Transparency = 0.55 - i * 0.1
-            c.Thickness = 2.4 - i * 0.4
-            Arcs[i] = c
-        end)
-    end
     pcall(function()
-        local h = Drawing.new("Circle")
-        h.NumSides = 64; h.Filled = false; h.Thickness = 3; h.Transparency = 0.2
-        RingHot = h
+        local c = Drawing.new("Circle")
+        c.NumSides = 72; c.Filled = false
+        c.Thickness = 2; c.Transparency = 0.3
+        c.Color = C.accent
+        Arcs[1] = c                       -- 主圈
+    end)
+    pcall(function()
+        local c = Drawing.new("Circle")
+        c.NumSides = 72; c.Filled = false
+        c.Thickness = 0.8; c.Transparency = 0.72
+        c.Color = C.hair
+        Arcs[2] = c                       -- 内细圈
+    end)
+    -- Arcs[3] 故意留空，Unload 有 if 保护
+    pcall(function()
+        local p = Drawing.new("Polygon")
+        p.Filled = false; p.Thickness = 2.4; p.Transparency = 0.12
+        p.Color = C.accent
+        RingHot = p                       -- 流动弧（复用变量名）
     end)
     for i = 1, 4 do
         pcall(function()
             local p = Drawing.new("Circle")
-            p.Radius = 3; p.NumSides = 12; p.Filled = true
-            p.Transparency = 0.25; p.Color = C.accent
+            p.Radius = 2; p.NumSides = 10; p.Filled = true
+            p.Transparency = 0.35; p.Color = C.accent
             Ticks[i] = p
         end)
     end
@@ -1710,23 +1818,34 @@ else
     GuiRing.Parent = Screen
     corner(GuiRing, 999)
     local gs = Instance.new("UIStroke")
-    gs.Thickness = 2; gs.Color = C.blue; gs.Transparency = 0.25; gs.Parent = GuiRing
-    grad(gs, C.blue, C.accent, 0)
+    gs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    gs.Thickness = 2; gs.Color = C.accent; gs.Transparency = 0.25
+    gs.Parent = GuiRing
+    grad(gs, C.accent, C.violet, 0)
     APP.guiRingStroke = gs
     for i = 1, 4 do
         local p = Instance.new("Frame")
         p.AnchorPoint = Vector2.new(0.5, 0.5)
-        p.Size = UDim2.fromOffset(6, 6)
+        p.Size = UDM(4, 4)
         p.BackgroundColor3 = C.accent
         p.BackgroundTransparency = 0.2
         p.BorderSizePixel = 0
         p.ZIndex = 21
         p.Parent = Screen
-        corner(p, 3)
+        corner(p, 2)
         GuiTicks[i] = p
     end
 end
+
 APP.ringSpin, APP.ringPulse = 0, 0
+local function arcPts(cx, cy, r, startDeg, spanDeg)
+    local pts = {}
+    for d = startDeg, startDeg + spanDeg, 6 do
+        local a = math.rad(d)
+        pts[#pts + 1] = Vector2.new(cx + math.cos(a) * r, cy + math.sin(a) * r)
+    end
+    return pts
+end
 function APP.UpdateRing(dt, hot)
     local show = APP.states["1:1"]
     if not show then
@@ -1740,32 +1859,39 @@ function APP.UpdateRing(dt, hot)
     local vp = workspace.CurrentCamera.ViewportSize
     local cx, cy = vp.X / 2, vp.Y / 2
     APP.ringSpin = (APP.ringSpin + CFG.SpinSpeed * dt) % 360
-    APP.ringPulse = APP.ringPulse + dt * 2.6
-    local r = CFG.FOVRadius + math.sin(APP.ringPulse) * 2.5
+    APP.ringPulse = APP.ringPulse + dt * 2.4
+    local r = CFG.FOVRadius + math.sin(APP.ringPulse) * 2
+    local ice = C.accent:Lerp(C.violet,
+        0.5 + math.sin(APP.ringPulse * 1.2) * 0.5)
+
     if APP.DrawingOK then
-        for i = 1, 3 do
-            local o = Arcs[i]
-            if o then
-                o.Visible = true
-                o.Position = Vector2.new(cx, cy)
-                o.Radius = r - (i - 1) * 4
-                o.Thickness = hot and 2.8 or (2.0 - (i - 1) * 0.3) + math.sin(APP.ringPulse) * 0.3
-                o.Color = hot and C.accent or Color3.fromRGB(
-                    40 + math.sin(APP.ringPulse) * 25,
-                    150 + math.sin(APP.ringPulse * 1.3) * 45, 255)
-            end
+        if Arcs[1] then
+            Arcs[1].Visible = true
+            Arcs[1].Position = Vector2.new(cx, cy)
+            Arcs[1].Radius = r
+            Arcs[1].Thickness = hot and 2.8 or 2
+            Arcs[1].Color = hot and C.accent or ice
+            Arcs[1].Transparency = hot and 0.18 or 0.32
+        end
+        if Arcs[2] then
+            Arcs[2].Visible = true
+            Arcs[2].Position = Vector2.new(cx, cy)
+            Arcs[2].Radius = r - 7
         end
         if RingHot then
-            RingHot.Visible = hot
-            RingHot.Position = Vector2.new(cx, cy)
-            RingHot.Radius = r
+            RingHot.Visible = true
+            RingHot.Points = arcPts(cx, cy, r + 4, APP.ringSpin, 96)
+            RingHot.Thickness = hot and 3.2 or 2.2
+            RingHot.Color = hot and C.accent or C.mid
+            RingHot.Transparency = hot and 0.05 or 0.2
         end
         for i = 1, 4 do
             local o = Ticks[i]
             if o then
                 o.Visible = true
                 local a = math.rad(APP.ringSpin + (i - 1) * 90)
-                o.Position = Vector2.new(cx + math.cos(a) * (r + 6), cy + math.sin(a) * (r + 6))
+                o.Position = Vector2.new(cx + math.cos(a) * (r + 4),
+                    cy + math.sin(a) * (r + 4))
             end
         end
     else
@@ -1778,8 +1904,8 @@ function APP.UpdateRing(dt, hot)
             if p then
                 p.Visible = true
                 local a = math.rad(APP.ringSpin + (i - 1) * 90)
-                p.Position = UDim2.new(0, cx + math.cos(a) * (r + 6),
-                    0, cy + math.sin(a) * (r + 6))
+                p.Position = UDim2.new(0, cx + math.cos(a) * (r + 4),
+                    0, cy + math.sin(a) * (r + 4))
             end
         end
     end
@@ -1805,7 +1931,7 @@ local function onChar(ch)
     diedConn = h.Died:Connect(function() APP.Dodging, APP.LastDamage = false, -99 end)
 end
 if LP.Character then onChar(LP.Character) end
-LP.CharacterAdded:Connect(onChar)
+addConn(LP.CharacterAdded, onChar)
 function APP.JustDamaged()
     return APP.Hum and APP.Hum.Health > 0
         and (os.clock() - APP.LastDamage) <= CFG.DamageWindow
@@ -2002,7 +2128,6 @@ addConn(UIS.InputChanged, function(i)
     end
 end)
 function APP.AimStep(dt)
-    APP.UpdateMarks()
     local vp = workspace.CurrentCamera.ViewportSize
     local cx, cy = vp.X / 2, vp.Y / 2
     local best, score, hot = nil, math.huge, false
@@ -2446,6 +2571,8 @@ end
 local PreSim = RunService.PreSimulation or RunService.Stepped
 addConn(PreSim, function() APP.DodgeStep() end)
 addConn(RunService.Heartbeat, function()
+    -- 修：结构枚举放 Heartbeat，不再占 RenderStep（V2 每 15 帧在渲染步里全量 GetDescendants 会掉帧）
+    APP.UpdateMarks()
     -- 双条件 AND：视角内有蓝色移动字 + 刚扣血
     if APP.states["1:7"] and APP.states["1:8"]
         and APP.BlueOnScreen() and APP.JustDamaged() then
@@ -2515,13 +2642,15 @@ APP.Start = function()
     TopInfoLayer.Visible = false
     IslandInner.GroupTransparency = 0
     renderCategory(1)
+    pcall(function() APP.UpdateMarks() end)   -- 预跑一帧，首帧 RenderStep 就有数据
+    pcall(function() APP.UpdateRing(0.016, false) end)
     for _, f in ipairs(FUNC) do
         if f.k == "T" and APP.states[f.key] then APP.addStack(f.key, f.n) end
     end
     APP.applyEnvironment()
     APP.UpdateRing(0.016, false)
-    APP.toast("DB UI PRIME 就绪 · 点灵动岛展开")
-    print("[DB Prime] 就绪 | " .. tostring(#FUNC) .. " 项 / " .. tostring(#CATS)
+    APP.toast("DB UI PRIME v3 就绪 · 点灵动岛展开")
+    print("[DB Prime v3] 就绪 | " .. tostring(#FUNC) .. " 项 / " .. tostring(#CATS)
         .. " 类 / 8 段 | 渲染:" .. APP.RenderBackend
         .. " | Forsaken:" .. tostring(APP.isForsaken()))
 end
